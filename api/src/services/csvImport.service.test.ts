@@ -1,5 +1,12 @@
 import { describe, it, expect } from 'vitest';
-import { normalizarFechaPublicacion, esOfertaSenior, esTecnologiaFueraDeAlcance, filterOffers, type ParsedOffer } from './csvImport.service';
+import {
+    normalizarFechaPublicacion,
+    esOfertaSenior,
+    esTecnologiaFueraDeAlcance,
+    filterOffers,
+    parseOffersCsvFromText,
+    type ParsedOffer,
+} from './csvImport.service';
 
 describe('csvImport.service', () => {
     describe('normalizarFechaPublicacion', () => {
@@ -19,6 +26,14 @@ describe('csvImport.service', () => {
             const fecha = '31/12/2026';
             const resultado = normalizarFechaPublicacion(fecha, 'Tecnoempleo');
             expect(resultado).toBe('2026-12-31');
+        });
+
+        it('debe normalizar fechas relativas de LinkedIn como "Hace 2 semanas"', () => {
+            const resultado = normalizarFechaPublicacion('Hace 2 semanas', 'LinkedIn');
+            expect(resultado).toMatch(/^\d{4}-\d{2}-\d{2}$/);
+            const esperado = new Date();
+            esperado.setDate(esperado.getDate() - 14);
+            expect(resultado).toBe(esperado.toISOString().split('T')[0]);
         });
     });
 
@@ -57,11 +72,36 @@ describe('csvImport.service', () => {
     });
 
     describe('esTecnologiaFueraDeAlcance (Filtro de Stack)', () => {
-        it('NO descarta Java, .NET ni C# en el prefiltro: esas ofertas las evalúa el LLM', () => {
-            expect(esTecnologiaFueraDeAlcance('Desarrollador Java')).toBe(false);
-            expect(esTecnologiaFueraDeAlcance('Junior Java Backend Developer')).toBe(false);
-            expect(esTecnologiaFueraDeAlcance('Programador .Net')).toBe(false);
+        it('descarta Java/Spring, .NET/C#, Angular, WordPress, mantenimiento web y soporte/helpdesk puros', () => {
+            expect(esTecnologiaFueraDeAlcance('Desarrollador Java')).toBe(true);
+            expect(esTecnologiaFueraDeAlcance('Junior Java Backend Developer')).toBe(true);
+            expect(esTecnologiaFueraDeAlcance('Spring Boot Developer')).toBe(true);
+            expect(esTecnologiaFueraDeAlcance('Programador .Net')).toBe(true);
+            expect(esTecnologiaFueraDeAlcance('Desarrollador C# Junior')).toBe(true);
+            expect(esTecnologiaFueraDeAlcance('Frontend Angular Developer')).toBe(true);
+            expect(esTecnologiaFueraDeAlcance('Desarrollador Web WordPress con conocimientos SEO')).toBe(true);
+            expect(esTecnologiaFueraDeAlcance('Técnico de Mantenimiento Web')).toBe(true);
+            expect(esTecnologiaFueraDeAlcance('Técnico de Soporte N1')).toBe(true);
+            expect(esTecnologiaFueraDeAlcance('IT Helpdesk Junior')).toBe(true);
+        });
+
+        it('NO descarta puestos mixtos que también mencionan Python, IA/AI, datos/data, LLM o ML', () => {
+            expect(esTecnologiaFueraDeAlcance('Desarrollador Java y Python')).toBe(false);
+            expect(esTecnologiaFueraDeAlcance('Backend Spring Boot / AI Integration')).toBe(false);
+            expect(esTecnologiaFueraDeAlcance('Ingeniero .NET y Datos')).toBe(false);
+            expect(esTecnologiaFueraDeAlcance('Full Stack Angular + LLM')).toBe(false);
+            expect(esTecnologiaFueraDeAlcance('Soporte IA y Automatización')).toBe(false);
+            expect(esTecnologiaFueraDeAlcance('C# Developer con ML')).toBe(false);
+        });
+
+        it('evita falsos positivos: JavaScript no es Java, ASAP no es SAP y Data Engineer no se descarta', () => {
             expect(esTecnologiaFueraDeAlcance('Junior JavaScript Developer')).toBe(false);
+            expect(esTecnologiaFueraDeAlcance('Junior AI Engineer - Incorporación ASAP')).toBe(false);
+            expect(esTecnologiaFueraDeAlcance('Data Engineer')).toBe(false);
+            expect(esTecnologiaFueraDeAlcance('Junior Data Engineer')).toBe(false);
+            expect(esTecnologiaFueraDeAlcance('Data Engineer especialista en Databricks')).toBe(false);
+            expect(esTecnologiaFueraDeAlcance('Machine Learning Engineer')).toBe(false);
+            expect(esTecnologiaFueraDeAlcance('AI Engineer Junior (LLM)')).toBe(false);
         });
 
         it('debe descartar ofertas de Cobol, SAP y ABAP', () => {
@@ -75,13 +115,6 @@ describe('csvImport.service', () => {
             expect(esTecnologiaFueraDeAlcance('Computer Vision Engineer (IA)')).toBe(true);
         });
 
-        it('NO descarta Data Engineer ni ML Engineer: son el puesto objetivo', () => {
-            expect(esTecnologiaFueraDeAlcance('Junior Data Engineer')).toBe(false);
-            expect(esTecnologiaFueraDeAlcance('Data Engineer especialista en Databricks')).toBe(false);
-            expect(esTecnologiaFueraDeAlcance('Machine Learning Engineer')).toBe(false);
-            expect(esTecnologiaFueraDeAlcance('AI Engineer Junior (LLM)')).toBe(false);
-        });
-
         it('debe descartar ofertas de ciberseguridad y pentesting', () => {
             expect(esTecnologiaFueraDeAlcance('Analista Ciberseguridad Junior')).toBe(true);
             expect(esTecnologiaFueraDeAlcance('Cybersecurity Analyst')).toBe(true);
@@ -93,13 +126,11 @@ describe('csvImport.service', () => {
             expect(esTecnologiaFueraDeAlcance('DevOps Engineer')).toBe(false);
         });
 
-        it('NO debe descartar ofertas de React, TypeScript, WordPress, PHP, Node, Python, Full Stack', () => {
+        it('NO debe descartar ofertas de React, TypeScript, PHP, Node, Python o IA', () => {
             expect(esTecnologiaFueraDeAlcance('Junior React Developer')).toBe(false);
             expect(esTecnologiaFueraDeAlcance('Desarrollador/a Front-End (React / Next.js)')).toBe(false);
-            expect(esTecnologiaFueraDeAlcance('Desarrollador Web WordPress con conocimientos SEO')).toBe(false);
             expect(esTecnologiaFueraDeAlcance('Programador/a PHP (Laravel / Symfony)')).toBe(false);
             expect(esTecnologiaFueraDeAlcance('Backend NodeJS / NestJS Developer')).toBe(false);
-            expect(esTecnologiaFueraDeAlcance('Full Stack Developer NodeJs / Angular')).toBe(false);
             expect(esTecnologiaFueraDeAlcance('Ingeniero/a de Software Frontend (Junior)')).toBe(false);
             expect(esTecnologiaFueraDeAlcance('IA Developer')).toBe(false);
             expect(esTecnologiaFueraDeAlcance('Frontend React - TV')).toBe(false);
@@ -161,11 +192,26 @@ describe('csvImport.service', () => {
             expect(resultado).toHaveLength(1);
         });
 
-        it('debe descartar ofertas de tecnologías fuera de alcance (Cobol, Data Scientist...)', () => {
+        it('debe descartar ofertas de tecnologías fuera de alcance (Cobol, Data Scientist, Java puro...)', () => {
             const ofertaCobol = { ...baseOffer, titulo_puesto: 'Programador Cobol' };
             const ofertaDS = { ...baseOffer, titulo_puesto: 'Data Scientist' };
-            const resultado = filterOffers([ofertaCobol, ofertaDS]);
+            const ofertaJava = { ...baseOffer, titulo_puesto: 'Junior Java Spring Developer' };
+            const resultado = filterOffers([ofertaCobol, ofertaDS, ofertaJava]);
             expect(resultado).toHaveLength(0);
+        });
+
+        it('debe descartar perfiles personales y posts de LinkedIn que no son ofertas', () => {
+            const perfil = {
+                ...baseOffer,
+                titulo_puesto: 'José Carlos Díaz Torres',
+                url_oferta: 'https://www.linkedin.com/in/jose-carlos-diaz',
+            };
+            const post = {
+                ...baseOffer,
+                titulo_puesto: 'Post sobre IA',
+                url_oferta: 'https://www.linkedin.com/posts/alguien-123',
+            };
+            expect(filterOffers([perfil, post])).toHaveLength(0);
         });
 
         it('debe conservar Junior Data Engineer en Málaga', () => {
@@ -184,5 +230,27 @@ describe('csvImport.service', () => {
             expect(filterOffers([ofertaMarbella])).toHaveLength(0);
         });
     });
-});
 
+    describe('parseOffersCsvFromText (limpieza + prefiltro + deduplicación)', () => {
+        it('limpia modalidad, título y empresa antes de filtrar y deduplica ofertas repetidas en la misma subida', () => {
+            const csv = [
+                'fecha_scrape,fecha_publicacion,fuente,empresa,titulo_puesto,categoria,ubicacion,modalidad,salario_min,salario_max,experiencia_requerida,stack_tecnologico,nivel_ingles,url_oferta',
+                '2026-11-27,2026-11-26,LinkedIn,Grupo Digital,"Data Engineer (Python & Databricks) - Málaga | Híbrido - Málaga,Málaga,00000,ES",IA,Málaga,presencial,,,1 año,"Python,SQL",B2,https://www.linkedin.com/jobs/view/1',
+                '2026-11-27,2026-11-27,LinkedIn,Grupo Digital,"Data Engineer (Python & Databricks) – Málaga | Híbrido - Málaga,Málaga,00000,ES",IA,Málaga,presencial,,,1 año,"Python,SQL",B2,https://www.linkedin.com/jobs/view/2',
+                '2026-11-27,2026-11-27,InfoJobs,"Técnico de IA – RAG","Técnico de IA – RAG",IA,Madrid,presencial,,,0-1 años,"Python,RAG",B2,https://www.infojobs.net/oferta/3',
+                '2026-11-27,2026-11-27,InfoJobs,"Técnico de IA – Remoto","Técnico de IA – Remoto",IA,Madrid,presencial,,,0-1 años,"Python,RAG",B2,https://www.infojobs.net/oferta/4',
+            ].join('\n');
+
+            const ofertas = parseOffersCsvFromText(csv);
+
+            // 1) Las dos de Grupo Digital se limpian y deduplican en una sola (hibrido, título limpio)
+            // 2) InfoJobs Madrid presencial se descarta por zona
+            // 3) InfoJobs Madrid con "Remoto" en el título pasa a remoto y se conserva con empresa = "No indicada"
+            expect(ofertas).toHaveLength(2);
+            expect(ofertas[0].titulo_puesto).toBe('Data Engineer (Python & Databricks)');
+            expect(ofertas[0].modalidad).toBe('hibrido');
+            expect(ofertas[1].empresa).toBe('No indicada');
+            expect(ofertas[1].modalidad).toBe('remoto');
+        });
+    });
+});

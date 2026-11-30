@@ -2,6 +2,14 @@ import { supabase } from "./supabaseClient";
 import { ParsedOffer } from "../services/csvImport.service";
 import { ScoringResult } from "../services/scoring.service";
 
+export interface OfertaExistenteClave {
+    url_oferta: string;
+    empresa: string;
+    titulo_puesto: string;
+    ubicacion: string | null;
+    fuente: string | null;
+}
+
 export async function existeOfertaPorUrl(url: string): Promise<boolean> {
     const { data, error } = await supabase
         .from('offers')
@@ -17,8 +25,25 @@ export async function existeOfertaPorUrl(url: string): Promise<boolean> {
     return data !== null;
 }
 
+/**
+ * Devuelve las columnas mínimas necesarias para deduplicar ofertas nuevas contra
+ * las ya almacenadas (tanto por URL como por empresa + título normalizado) en una sola consulta.
+ */
+export async function obtenerOfertasExistentesClaves(): Promise<OfertaExistenteClave[]> {
+    const { data, error } = await supabase
+        .from('offers')
+        .select('url_oferta, empresa, titulo_puesto, ubicacion, fuente');
+
+    if (error) {
+        console.log('Error obteniendo claves de ofertas existentes:', error);
+        return [];
+    }
+
+    return (data ?? []) as OfertaExistenteClave[];
+}
+
 export async function actualizarEstadoCandidatura(id: number, estado?: string | null, notas?: string | null) {
-    const payload: Record<string, any> = {};
+    const payload: Record<string, string | null> = {};
     if (estado !== undefined) {
         payload.estado_candidatura = estado;
     }
