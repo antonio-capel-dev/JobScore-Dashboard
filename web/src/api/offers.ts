@@ -64,3 +64,22 @@ export async function fetchImportJob(token: string, jobId: string): Promise<Impo
     await lanzarSiFalla(respuesta, 'No se pudo consultar el estado de la importación');
     return respuesta.json();
 }
+
+export interface KitCandidatura {
+    palabrasClaveQueTienes: string[];
+    palabrasClaveQueTeFaltan: string[];
+    perfilAdaptado: string;
+    carta: string;
+    mensajeReclutador: string;
+}
+
+/** Pide a la API el kit de candidatura de una oferta. Solo funciona con la sesión del propietario. */
+export async function generarKitCandidatura(token: string, id: number, descripcion?: string): Promise<KitCandidatura> {
+    const respuesta = await fetch(`${API_URL}/offers/${id}/kit`, {
+        method: 'POST',
+        headers: cabeceras(token, { 'Content-Type': 'application/json' }),
+        body: JSON.stringify(descripcion?.trim() ? { descripcion: descripcion.trim() } : {}),
+    });
+    await lanzarSiFalla(respuesta, 'No se pudo generar el kit');
+    return respuesta.json();
+}

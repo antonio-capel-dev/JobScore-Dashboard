@@ -11,6 +11,7 @@ import {
 } from '../utils/ofertasMetricas';
 import { ScoreRing } from './ScoreRing';
 import { FeedbackStudio } from './FeedbackStudio';
+import { KitCandidatura } from './KitCandidatura';
 
 interface OfferRowProps {
     oferta: Offer;
@@ -363,6 +364,8 @@ export function OfferRow({ oferta, editable, onCambiarEstado, onGuardarNotas }: 
                             </div>
                         )}
                     </dl>
+
+                    {editable && <KitCandidatura oferta={oferta} />}
 
                     {editable && (
                         <FeedbackStudio
