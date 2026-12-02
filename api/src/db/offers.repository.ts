@@ -123,6 +123,20 @@ export async function obtenerOfertas() {
 
 // Purga de ofertas con bajo score (< 45) que no tengan candidatura activa.
 // Ojo: lo purgado vuelve a puntuarse (y a gastar cupo del modelo) si llega en una subida posterior.
+/** Una oferta por id, o null si no existe. Solo lectura. */
+export async function obtenerOfertaPorId(id: number) {
+    const { data, error } = await supabase
+        .from('offers')
+        .select('id, titulo_puesto, empresa, ubicacion, modalidad, experiencia_requerida, stack_tecnologico, brecha_principal')
+        .eq('id', id)
+        .maybeSingle();
+
+    if (error) {
+        throw error;
+    }
+    return data;
+}
+
 export async function purgarOfertasDescartadas(): Promise<number> {
     const { data, error } = await supabase
         .from('offers')

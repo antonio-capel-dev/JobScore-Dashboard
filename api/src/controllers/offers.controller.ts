@@ -3,6 +3,7 @@ import { importJobs } from "../services/importJobs.service";
 import { randomUUID } from "node:crypto";
 import { 
     actualizarEstadoCandidatura, 
+    obtenerOfertaPorId,
     obtenerOfertas,
     purgarOfertasDescartadas 
 } from "../db/offers.repository";
@@ -10,6 +11,8 @@ import { procesarFuente, ejecutarPipelineCompleto, procesarTextoCsv } from "../s
 import { parseOffersCsvFromText } from "../services/csvImport.service";
 import { identificarSolicitante, type Solicitante } from "../middleware/auth";
 import { vistaPublica } from "../services/offerVisibility";
+import { generarKitCandidatura, MAX_DESCRIPCION } from "../services/kitCandidatura.service";
+import { LimiteProveedorError } from "../services/scoring.service";
 
 export async function importOffers(req: Request, res: Response) {
     const fuente = req.params.fuente as string;
@@ -139,6 +142,40 @@ export async function updateOfferStatus(req: Request, res: Response) {
     const estadoFinal = estado === '' ? null : estado;
     await actualizarEstadoCandidatura(id, estadoFinal, notas);
     res.json({ mensaje: 'Oferta actualizada con éxito' });
+}
+
+/**
+ * Prepara el kit de candidatura de una oferta (solo propietario).
+ * Body opcional: { descripcion } con el texto de la oferta pegado a mano, porque no se guarda en la BD.
+ * No escribe nada en la base de datos.
+ */
+export async function createApplicationKit(req: Request, res: Response) {
+    const id = Number(req.params.id);
+    if (!Number.isInteger(id) || id <= 0) {
+        return res.status(400).json({ error: "ID de oferta no válido" });
+    }
+
+    const descripcion = req.body?.descripcion;
+    if (descripcion !== undefined && typeof descripcion !== 'string') {
+        return res.status(400).json({ error: "La descripción debe ser texto" });
+    }
+    if (typeof descripcion === 'string' && descripcion.length > MAX_DESCRIPCION) {
+        return res.status(400).json({ error: `La descripción no puede pasar de ${MAX_DESCRIPCION} caracteres` });
+    }
+
+    try {
+        const oferta = await obtenerOfertaPorId(id);
+        if (!oferta) {
+            return res.status(404).json({ error: "Oferta no encontrada" });
+        }
+        res.json(await generarKitCandidatura(oferta, descripcion));
+    } catch (error: any) {
+        if (error instanceof LimiteProveedorError) {
+            return res.status(429).json({ error: "El modelo gratuito ha llegado a su límite. Prueba en unos minutos." });
+        }
+        console.error('[Kit] Error generando el kit de candidatura:', error.message);
+        res.status(502).json({ error: "No se pudo generar el kit. Inténtalo de nuevo." });
+    }
 }
 
 export function getImport(req: Request, res:Response) {
