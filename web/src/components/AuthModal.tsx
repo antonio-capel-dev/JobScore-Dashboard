@@ -1,4 +1,5 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
+import { X } from 'lucide-react';
 import { supabase } from '../api/supabaseClient';
 
 interface AuthModalProps {
@@ -12,6 +13,14 @@ export function AuthModal({ onClose }: AuthModalProps) {
     const [errorMsg, setErrorMsg] = useState<string | null>(null);
     const [cargando, setCargando] = useState(false);
 
+    useEffect(() => {
+        const onKeyDown = (e: KeyboardEvent) => {
+            if (e.key === 'Escape') onClose();
+        };
+        window.addEventListener('keydown', onKeyDown);
+        return () => window.removeEventListener('keydown', onKeyDown);
+    }, [onClose]);
+
     const handleSubmit = async (e: React.FormEvent) => {
         e.preventDefault();
         setErrorMsg(null);
@@ -21,39 +30,52 @@ export function AuthModal({ onClose }: AuthModalProps) {
             const { error } = await supabase.auth.signInWithPassword({ email, password });
             if (error) throw error;
         } catch (err) {
-            setErrorMsg(err instanceof Error ? err.message : "Error al iniciar sesión");
+            setErrorMsg(err instanceof Error ? err.message : 'Error al iniciar sesión');
         } finally {
             setCargando(false);
         }
     };
 
     return (
-        <div className="fixed inset-0 bg-gray-900/60 backdrop-blur-sm flex items-center justify-center p-4 z-50">
-            <div className="bg-white rounded-3xl shadow-2xl border border-gray-100 p-8 max-w-md w-full space-y-6 relative">
-
+        <div
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="auth-modal-title"
+            className="fixed inset-0 bg-ink/45 flex items-center justify-center p-4 z-50"
+        >
+            <div className="bg-surface rounded-lg border border-border-strong p-6 max-w-sm w-full space-y-5 relative">
                 <button
                     type="button"
                     onClick={onClose}
-                    aria-label="Cerrar"
-                    className="absolute top-4 right-4 w-8 h-8 rounded-full text-gray-400 hover:bg-gray-100 hover:text-gray-700 font-bold text-sm"
+                    aria-label="Cerrar ventana de acceso"
+                    className="absolute top-3 right-3 w-9 h-9 rounded-md inline-flex items-center justify-center text-ink-muted hover:text-ink hover:bg-surface-subtle transition-colors"
                 >
-                    ✕
+                    <X className="w-4 h-4" strokeWidth={1.75} aria-hidden="true" />
                 </button>
 
-                <div className="text-center space-y-1">
-                    <h2 className="text-2xl font-bold text-gray-900">Iniciar sesión</h2>
-                    <p className="text-sm text-gray-500">Acceso del propietario para gestionar las candidaturas</p>
+                <div className="space-y-1 pr-8">
+                    <h2 id="auth-modal-title" className="text-base font-semibold text-ink">
+                        Iniciar sesión
+                    </h2>
+                    <p className="text-xs text-ink-secondary">
+                        Acceso del propietario para gestionar candidaturas, notas y subidas CSV.
+                    </p>
                 </div>
 
                 {errorMsg && (
-                    <div className="bg-rose-50 border border-rose-200 text-rose-700 text-xs p-3 rounded-xl">
+                    <div
+                        role="alert"
+                        className="rounded-md border border-danger-border bg-danger-bg text-danger-ink text-xs p-3"
+                    >
                         {errorMsg}
                     </div>
                 )}
 
-                <form onSubmit={handleSubmit} className="space-y-4">
+                <form onSubmit={handleSubmit} className="space-y-3.5">
                     <div className="space-y-1">
-                        <label htmlFor="auth-email" className="text-xs font-semibold text-gray-600 uppercase">Correo electrónico</label>
+                        <label htmlFor="auth-email" className="block text-xs font-medium text-ink-secondary">
+                            Correo electrónico
+                        </label>
                         <input
                             id="auth-email"
                             type="email"
@@ -62,12 +84,14 @@ export function AuthModal({ onClose }: AuthModalProps) {
                             placeholder="tu@email.com"
                             value={email}
                             onChange={(e) => setEmail(e.target.value)}
-                            className="w-full px-4 py-2.5 border border-gray-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
+                            className="w-full min-h-10 px-3 rounded-md border border-border-strong bg-surface text-sm text-ink placeholder:text-ink-muted"
                         />
                     </div>
 
                     <div className="space-y-1">
-                        <label htmlFor="auth-password" className="text-xs font-semibold text-gray-600 uppercase">Contraseña</label>
+                        <label htmlFor="auth-password" className="block text-xs font-medium text-ink-secondary">
+                            Contraseña
+                        </label>
                         <input
                             id="auth-password"
                             type="password"
@@ -76,19 +100,18 @@ export function AuthModal({ onClose }: AuthModalProps) {
                             placeholder="••••••••"
                             value={password}
                             onChange={(e) => setPassword(e.target.value)}
-                            className="w-full px-4 py-2.5 border border-gray-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
+                            className="w-full min-h-10 px-3 rounded-md border border-border-strong bg-surface text-sm text-ink placeholder:text-ink-muted"
                         />
                     </div>
 
                     <button
                         type="submit"
                         disabled={cargando}
-                        className="w-full bg-blue-600 text-white font-bold py-3 rounded-xl hover:bg-blue-700 transition-colors shadow-sm disabled:opacity-50 text-sm"
+                        className="w-full min-h-10 rounded-md bg-accent hover:bg-accent-hover text-surface text-sm font-medium transition-colors disabled:opacity-50"
                     >
-                        {cargando ? 'Entrando...' : 'Entrar'}
+                        {cargando ? 'Entrando…' : 'Entrar'}
                     </button>
                 </form>
-
             </div>
         </div>
     );
