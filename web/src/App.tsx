@@ -3,11 +3,13 @@ import { useState, useEffect, useMemo, useRef } from "react";
 import { useOffers } from "./hooks/useOffers";
 import { OfferCard } from "./components/OfferCard";
 import { AuthModal } from "./components/AuthModal";
+import { ManualOfferModal } from "./components/ManualOfferModal";
 import { supabase } from "./api/supabaseClient";
-import { uploadOffersCsv } from "./api/offers";
+import { uploadOffersCsv, type CreateManualOfferPayload } from "./api/offers";
 import type { Session } from "@supabase/supabase-js";
 import type { Offer } from "./types/offer";
 import { DIAS_VENTANA_PUBLICA, estaEnVentanaPublica, puntuadaConPerfilAnterior } from "./utils/vistaPublica";
+import { formatearEstadoConAntiguedad } from "./utils/estadoCandidatura";
 
 const MIN_OFERTAS_CON_SALARIO = 5;
 
@@ -70,10 +72,11 @@ function KanbanColumn({
                   {oferta.titulo_puesto}
                 </span>
                 <span className={`px-2 py-0.5 rounded-lg text-xs font-black shrink-0 ${
+                  oferta.score === null ? 'bg-slate-100 text-slate-600' :
                   oferta.score >= 70 ? 'bg-emerald-100 text-emerald-800' :
                   oferta.score >= 40 ? 'bg-amber-100 text-amber-800' : 'bg-rose-100 text-rose-800'
                 }`}>
-                  {oferta.score}
+                  {oferta.score ?? '—'}
                 </span>
               </div>
 
@@ -81,6 +84,12 @@ function KanbanColumn({
                 <span>{oferta.empresa}</span>
                 <span className="capitalize">{oferta.modalidad}</span>
               </div>
+
+              {oferta.estado_candidatura && oferta.estado_actualizado_en && (
+                <div className="text-[10px] text-slate-500 font-semibold">
+                  {formatearEstadoConAntiguedad(oferta.estado_candidatura, oferta.estado_actualizado_en)}
+                </div>
+              )}
 
               {oferta.brecha_principal && (
                 <p className="text-[11px] text-slate-600 bg-slate-50 p-2 rounded border border-slate-100 line-clamp-2">
@@ -102,6 +111,7 @@ function KanbanColumn({
                   <option value="respuesta">Respuesta</option>
                   <option value="entrevista">Entrevista</option>
                   <option value="oferta">Oferta</option>
+                  <option value="descartada">Descartada</option>
                 </select>
 
                 <a 
@@ -126,7 +136,8 @@ const REPO_URL = 'https://github.com/antonio-capel-dev/JobScore-Dashboard';
 function App() {
   const [session, setSession] = useState<Session | null>(null);
   const [mostrarLogin, setMostrarLogin] = useState(false);
-  const { offers: todasLasOfertas, cargando, error, recargarOfertas, actualizarEstadoOferta, actualizarNotasOferta } = useOffers(session);
+  const [mostrarManualModal, setMostrarManualModal] = useState(false);
+  const { offers: todasLasOfertas, cargando, error, recargarOfertas, actualizarEstadoOferta, actualizarNotasOferta, crearOfertaManual } = useOffers(session);
 
   // Con sesión se muestran los controles de edición; la API comprueba además que sea el propietario
   const puedeEditar = session !== null;
@@ -226,12 +237,16 @@ function App() {
     }
   };
 
+  const handleCrearOfertaManual = async (payload: CreateManualOfferPayload, puntuar: boolean) => {
+    await crearOfertaManual(payload, puntuar);
+  };
+
   // Métricas calculadas (KPIs)
   const estadisticas = useMemo(() => {
     const total = ofertas.length;
-    const topMatches = ofertas.filter(o => o.score >= 75).length;
+    const topMatches = ofertas.filter(o => (o.score ?? -1) >= 75).length;
     const remotas = ofertas.filter(o => o.modalidad === 'remoto').length;
-    const postuladas = ofertas.filter(o => o.estado_candidatura !== null && o.estado_candidatura !== undefined).length;
+    const postuladas = ofertas.filter(o => o.estado_candidatura !== null && o.estado_candidatura !== undefined && o.estado_candidatura !== 'descartada').length;
     const enEntrevista = ofertas.filter(o => o.estado_candidatura === 'entrevista' || o.estado_candidatura === 'oferta').length;
     
     // Calcular salario medio anual de las ofertas que lo incluyen
@@ -274,8 +289,8 @@ function App() {
       // Filtro Fuente
       const matchFuente = fuenteSeleccionada === 'todas' || (oferta.fuente || '').toLowerCase() === fuenteSeleccionada.toLowerCase();
       
-      // Filtro Score
-      const matchScore = oferta.score >= scoreMinimo;
+      // Filtro Score (si el mínimo es 0, las ofertas manuales sin puntuar también se muestran)
+      const matchScore = scoreMinimo === 0 ? true : (oferta.score ?? -1) >= scoreMinimo;
       
       // Filtro Estado
       const matchEstado =
@@ -300,7 +315,7 @@ function App() {
         const anteriorA = puntuadaConPerfilAnterior(a);
         const anteriorB = puntuadaConPerfilAnterior(b);
         if (anteriorA !== anteriorB) return anteriorA ? 1 : -1;
-        return b.score - a.score;
+        return (b.score ?? -1) - (a.score ?? -1);
       }
       if (ordenEfectivo === 'antiguas') {
         return new Date(a.fecha_publicacion || a.fecha_scrape || 0).getTime() - new Date(b.fecha_publicacion || b.fecha_scrape || 0).getTime();
@@ -316,7 +331,7 @@ function App() {
     const filas = ofertasFiltradas.map(o => [
       `"${(o.titulo_puesto || '').replace(/"/g, '""')}"`,
       `"${(o.empresa || '').replace(/"/g, '""')}"`,
-      o.score,
+      o.score ?? '',
       o.estado_candidatura || 'Sin postular',
       o.modalidad,
       `"${(o.ubicacion || '').replace(/"/g, '""')}"`,
@@ -353,9 +368,9 @@ function App() {
 
   // Vista pública: reparto de las ofertas según la puntuación de la IA
   const datosScore = [
-    { tramo: '< 45', cantidad: ofertas.filter(oferta => oferta.score < 45).length },
-    { tramo: '45–74', cantidad: ofertas.filter(oferta => oferta.score >= 45 && oferta.score < 75).length },
-    { tramo: '≥ 75', cantidad: ofertas.filter(oferta => oferta.score >= 75).length },
+    { tramo: '< 45', cantidad: ofertas.filter(oferta => oferta.score !== null && oferta.score < 45).length },
+    { tramo: '45–74', cantidad: ofertas.filter(oferta => oferta.score !== null && oferta.score >= 45 && oferta.score < 75).length },
+    { tramo: '≥ 75', cantidad: ofertas.filter(oferta => oferta.score !== null && oferta.score >= 75).length },
   ];
 
   // El tablero Kanban es seguimiento personal: solo con sesión
@@ -406,6 +421,14 @@ function App() {
                   onChange={handleSubirArchivo}
                   className="hidden"
                 />
+
+                <button
+                  onClick={() => setMostrarManualModal(true)}
+                  className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-slate-900 hover:bg-slate-700 text-white font-semibold text-xs transition-colors shadow-xs"
+                  title="Registrar una oferta encontrada manualmente"
+                >
+                  <span>+ Añadir oferta</span>
+                </button>
 
                 <button
                   onClick={() => fileInputRef.current?.click()}
@@ -682,6 +705,7 @@ function App() {
                 <option value="respuesta">Con Respuesta</option>
                 <option value="entrevista">En Entrevista</option>
                 <option value="oferta">Oferta Recibida</option>
+                <option value="descartada">Descartada</option>
               </select>
             </div>
             )}
@@ -884,7 +908,7 @@ function App() {
           ) : (
   
             /* Vista Tablero Kanban */
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-5 gap-4">
               <KanbanColumn 
                 titulo="Sin postular" 
                 ofertas={ofertasFiltradas.filter(o => !o.estado_candidatura)} 
@@ -909,6 +933,12 @@ function App() {
                 onCambiarEstado={cambiarEstado}
                 badgeColor="bg-emerald-500"
               />
+              <KanbanColumn 
+                titulo="Descartadas" 
+                ofertas={ofertasFiltradas.filter(o => o.estado_candidatura === 'descartada')} 
+                onCambiarEstado={cambiarEstado}
+                badgeColor="bg-rose-500"
+              />
             </div>
           )}
         </section>
@@ -916,6 +946,12 @@ function App() {
       </div>
 
       {mostrarLogin && !session && <AuthModal onClose={() => setMostrarLogin(false)} />}
+      {mostrarManualModal && puedeEditar && (
+        <ManualOfferModal
+          onClose={() => setMostrarManualModal(false)}
+          onCrear={handleCrearOfertaManual}
+        />
+      )}
     </div>
   );
 }

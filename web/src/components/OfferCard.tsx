@@ -1,6 +1,7 @@
 import { useState } from "react";
 import type { Offer } from "../types/offer";
 import { puntuadaConPerfilAnterior } from "../utils/vistaPublica";
+import { formatearEstadoConAntiguedad } from "../utils/estadoCandidatura";
 
 interface OfferCardProps {
     oferta: Offer;
@@ -37,7 +38,8 @@ function diasDesde(fecha: string | null | undefined): string {
     }
 }
 
-function scoreColor(score: number) {
+function scoreColor(score: number | null) {
+    if (score === null) return { bg: 'bg-slate-400', text: 'text-slate-500', light: 'bg-slate-50', border: 'border-slate-200' };
     if (score >= 75) return { bg: 'bg-emerald-600', text: 'text-emerald-600', light: 'bg-emerald-50', border: 'border-emerald-200' };
     if (score >= 45) return { bg: 'bg-amber-500', text: 'text-amber-600', light: 'bg-amber-50', border: 'border-amber-200' };
     return { bg: 'bg-slate-400', text: 'text-slate-500', light: 'bg-slate-50', border: 'border-slate-200' };
@@ -49,6 +51,7 @@ function estadoStyle(estado: Offer['estado_candidatura']) {
         case 'respuesta': return 'bg-violet-50 text-violet-700 border-violet-200';
         case 'entrevista': return 'bg-amber-50 text-amber-800 border-amber-200';
         case 'oferta': return 'bg-emerald-50 text-emerald-800 border-emerald-200';
+        case 'descartada': return 'bg-rose-50 text-rose-700 border-rose-200';
         default: return 'bg-slate-50 text-slate-500 border-slate-200';
     }
 }
@@ -75,8 +78,8 @@ export function OfferCard({ oferta, editable, mostrarAnalisisIA, onCambiarEstado
 
                 {/* Score compacto */}
                 <div className={`w-14 h-14 ${sc.bg} rounded-xl flex flex-col items-center justify-center text-white shrink-0`}>
-                    <span className="text-xl font-black leading-none">{oferta.score}</span>
-                    <span className="text-[9px] font-medium opacity-75">pts</span>
+                    <span className="text-xl font-black leading-none">{oferta.score ?? '—'}</span>
+                    <span className="text-[9px] font-medium opacity-75">{oferta.score === null ? 'manual' : 'pts'}</span>
                 </div>
 
                 {/* Info principal */}
@@ -128,6 +131,14 @@ export function OfferCard({ oferta, editable, mostrarAnalisisIA, onCambiarEstado
                                 Fuente: <strong className="text-slate-500">{oferta.fuente}</strong>
                             </span>
                         )}
+                        {editable && oferta.estado_candidatura && (
+                            <span
+                                className="text-slate-500 font-semibold"
+                                title={oferta.estado_actualizado_en ? `Actualizado: ${formatearFecha(oferta.estado_actualizado_en)}` : undefined}
+                            >
+                                {formatearEstadoConAntiguedad(oferta.estado_candidatura, oferta.estado_actualizado_en)}
+                            </span>
+                        )}
                     </div>
                 </div>
 
@@ -149,6 +160,7 @@ export function OfferCard({ oferta, editable, mostrarAnalisisIA, onCambiarEstado
                                 <option value="respuesta">Respuesta</option>
                                 <option value="entrevista">Entrevista</option>
                                 <option value="oferta">Oferta</option>
+                                <option value="descartada">Descartada</option>
                             </select>
 
                             {/* Botón Notas */}
