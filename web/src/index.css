@@ -1,1 +1,76 @@
-@import "tailwindcss"; 
+@import "tailwindcss";
+
+@theme {
+  /* Tipografía: IBM Plex Sans para lectura técnica densa + IBM Plex Mono para cifras y scores */
+  --font-sans: "IBM Plex Sans", ui-sans-serif, system-ui, -apple-system, sans-serif;
+  --font-mono: "IBM Plex Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+
+  /* Base neutra (escala stone) con contraste AA verificado (>= 4.5:1) */
+  --color-canvas: #fafaf9;
+  --color-surface: #ffffff;
+  --color-surface-subtle: #f5f5f4;
+  --color-surface-hover: #f0efed;
+  --color-border: #e7e5e4;
+  --color-border-strong: #d6d3d1;
+
+  --color-ink: #1c1917;
+  --color-ink-secondary: #57534e;
+  --color-ink-muted: #6b655f;
+
+  /* Único color de acento: teal petróleo sobrio */
+  --color-accent: #0f766e;
+  --color-accent-hover: #115e59;
+  --color-accent-soft: #f0fdfa;
+  --color-accent-border: #99f6e4;
+  --color-accent-ink: #115e59;
+
+  /* Escala semántica del score (siempre acompañada del número) */
+  --color-score-high-bg: #ecfdf5;
+  --color-score-high-ink: #065f46;
+  --color-score-high-border: #a7f3d0;
+
+  --color-score-mid-bg: #fffbeb;
+  --color-score-mid-ink: #92400e;
+  --color-score-mid-border: #fde68a;
+
+  --color-score-low-bg: #f5f5f4;
+  --color-score-low-ink: #44403c;
+  --color-score-low-border: #d6d3d1;
+
+  /* Estados operativos (errores, avisos, notas privadas) */
+  --color-danger-bg: #fef2f2;
+  --color-danger-ink: #991b1b;
+  --color-danger-border: #fecaca;
+
+  --color-warn-bg: #fffbeb;
+  --color-warn-ink: #92400e;
+  --color-warn-border: #fde68a;
+
+  /* Radios contenidos (máximo 8px) */
+  --radius-sm: 4px;
+  --radius-md: 6px;
+  --radius-lg: 8px;
+}
+
+@layer base {
+  html {
+    font-family: var(--font-sans);
+    background-color: var(--color-canvas);
+    color: var(--color-ink);
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+  }
+
+  body {
+    margin: 0;
+    background-color: var(--color-canvas);
+    color: var(--color-ink);
+    font-size: 14px;
+    line-height: 1.5;
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--color-accent);
+    outline-offset: 2px;
+  }
+}
