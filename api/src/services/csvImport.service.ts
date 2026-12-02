@@ -1,6 +1,7 @@
 import { parse } from 'csv-parse/sync';
 import fs from 'node:fs';
 import { deduplicarOfertas, limpiarOferta } from './offerCleaning.service';
+import { modalidadDesdeTitulo, normalizarOferta } from './normalizacion.service';
 
 export interface ParsedOffer {
     fecha_scrape: string;
@@ -64,6 +65,12 @@ const PATRONES_SENIOR = [
     /\bdirector\b/i,
     /\bhead of\b/i,
     /\btech lead\b/i,
+    /\bexperienced\b/i,
+    /\bexperimentad[oa]s?\b/i,
+    /\bco-?founder\b/i,
+    /\bcofundador(a)?\b/i,
+    // Cargos de dirección en siglas: solo en mayúsculas, para no confundirlos con palabras normales
+    /\b(CTO|CCO|CEO|CFO|COO)\b/,
     /\bteam lead\b/i,
     /5\+?\s*años/i,
     /\+5\s*años/i,
@@ -214,34 +221,50 @@ export function parseOffersCsvFromText(contenido: string): ParsedOffer[] {
         relax_column_count: true,
     }) as CsvRow[];
 
-    const parsedOffers: ParsedOffer[] = filas.map((fila) => {
-        const rawOffer: ParsedOffer = {
-            fecha_scrape: fila.fecha_scrape || new Date().toISOString().split('T')[0],
-            fecha_publicacion: normalizarFechaPublicacion(
-                fila.fecha_publicacion || new Date().toISOString().split('T')[0],
-                fila.fuente,
-            ),
-            fuente: fila.fuente || 'CSV Subido',
-            encaja_perfil: (fila.encaja_perfil as 'Si' | 'Quizas' | 'No' | undefined) ?? null,
-            empresa: fila.empresa || 'No indicada',
-            titulo_puesto: fila.titulo_puesto || 'Puesto no especificado',
-            categoria: (fila.categoria as 'IA' | 'WEB') || 'WEB',
-            ubicacion: fila.ubicacion || 'España',
-            modalidad: fila.modalidad || 'no especificado',
-            salario_min: fila.salario_min === '' || fila.salario_min === undefined ? null : Number(fila.salario_min),
-            salario_max: fila.salario_max === '' || fila.salario_max === undefined ? null : Number(fila.salario_max),
-            experiencia_requerida: !fila.experiencia_requerida ? null : fila.experiencia_requerida,
-            stack_tecnologico: fila.stack_tecnologico
-                ? fila.stack_tecnologico.split(',').map((s) => s.trim()).filter(Boolean)
-                : [],
-            nivel_ingles: fila.nivel_ingles || 'no especificado',
-            url_oferta: fila.url_oferta || '',
-            description: fila.description || '',
-        };
-        return limpiarOferta(rawOffer);
-    });
+    const parsedOffers: ParsedOffer[] = filas.map((fila) => ({
+        fecha_scrape: fila.fecha_scrape || new Date().toISOString().split('T')[0],
+        fecha_publicacion: normalizarFechaPublicacion(
+            fila.fecha_publicacion || new Date().toISOString().split('T')[0],
+            fila.fuente,
+        ),
+        fuente: fila.fuente || 'CSV Subido',
+        encaja_perfil: (fila.encaja_perfil as 'Si' | 'Quizas' | 'No' | undefined) ?? null,
+        empresa: fila.empresa || 'No indicada',
+        titulo_puesto: fila.titulo_puesto || 'Puesto no especificado',
+        categoria: (fila.categoria as 'IA' | 'WEB') || 'WEB',
+        ubicacion: fila.ubicacion || 'España',
+        modalidad: fila.modalidad || 'no especificado',
+        salario_min: fila.salario_min === '' || fila.salario_min === undefined ? null : Number(fila.salario_min),
+        salario_max: fila.salario_max === '' || fila.salario_max === undefined ? null : Number(fila.salario_max),
+        experiencia_requerida: !fila.experiencia_requerida ? null : fila.experiencia_requerida,
+        stack_tecnologico: fila.stack_tecnologico
+            ? fila.stack_tecnologico.split(',').map((s) => s.trim()).filter(Boolean)
+            : [],
+        nivel_ingles: fila.nivel_ingles || 'no especificado',
+        url_oferta: fila.url_oferta || '',
+        description: fila.description || '',
+    }));
 
-    return deduplicarOfertas(filterOffers(parsedOffers));
+    return deduplicarOfertas(filterOffers(prepararOfertas(parsedOffers)));
+}
+
+/**
+ * Corrige cada oferta antes del filtro previo:
+ * 1) normalizarOferta descarta nombres de persona y saca ciudad/modalidad/empresa del título original;
+ * 2) limpiarOferta recorta sufijos de dirección del título y corrige empresa/modalidad.
+ * Si el título original dice explícitamente la modalidad (p. ej. "teletrabajo parcial" = híbrido),
+ * esa lectura prevalece.
+ */
+export function prepararOfertas(ofertas: ParsedOffer[]): ParsedOffer[] {
+    const resultado: ParsedOffer[] = [];
+    for (const oferta of ofertas) {
+        const normalizada = normalizarOferta(oferta);
+        if (!normalizada) continue;
+        const limpia = limpiarOferta(normalizada);
+        const modalidadTitulo = modalidadDesdeTitulo(oferta.titulo_puesto);
+        resultado.push(modalidadTitulo ? { ...limpia, modalidad: modalidadTitulo } : limpia);
+    }
+    return resultado;
 }
 
 export function parseOffersCsv(filePath: string): ParsedOffer[] {

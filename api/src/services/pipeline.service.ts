@@ -6,7 +6,8 @@ import { ParsedOffer, parseOffersCsv, parseOffersCsvFromText } from "./csvImport
 import { claveDeduplicacion, limpiarOferta } from "./offerCleaning.service";
 import { scoreOffer, ScoringResult, LimiteProveedorError } from "./scoring.service";
 import { sendOfferNotification } from "./telegram.service";
-import { existeOfertaPorUrl, guardarOferta, obtenerOfertasExistentesClaves } from "../db/offers.repository";
+import { existeOfertaPorUrl, guardarOferta, obtenerOfertasExistentesClaves, obtenerPuestosRecientes } from "../db/offers.repository";
+import { RegistroDePuestos, aplicarTopeSinDescripcion } from "./normalizacion.service";
 
 const execAsync = promisify(exec);
 
@@ -120,8 +121,15 @@ export async function procesarOfertas(ofertas: ParsedOffer[]): Promise<ProcessSo
         if (clave) clavesGuardadas.add(clave);
     }
 
-    // 1. Fuera las que ya están en la base de datos (por URL o por empresa+título) y las repetidas
-    //    dentro del mismo lote, sin gastar llamadas al modelo
+    // Puestos recientes, para detectar la misma oferta publicada en otro portal (incluidos agregadores)
+    const puestosVistos = new RegistroDePuestos();
+    for (const puesto of await obtenerPuestosRecientes()) {
+        puestosVistos.anadir(puesto.titulo_puesto, puesto.empresa);
+    }
+    let duplicadasEntrePortales = 0;
+
+    // 1. Fuera las que ya están en la base de datos (por URL, por empresa+título o publicadas en otro portal)
+    //    y las repetidas dentro del mismo lote, sin gastar llamadas al modelo
     const nuevas: ParsedOffer[] = [];
     const urlsVistas = new Set<string>();
     const clavesVistas = new Set<string>();
@@ -145,8 +153,16 @@ export async function procesarOfertas(ofertas: ParsedOffer[]): Promise<ProcessSo
             continue;
         }
 
+        // La misma oferta publicada en otro portal con otra URL (mismo puesto y empresa, o agregador)
+        if (puestosVistos.contiene(offer.titulo_puesto, offer.empresa)) {
+            omitidas++;
+            duplicadasEntrePortales++;
+            continue;
+        }
+
         urlsVistas.add(offer.url_oferta);
         if (clave) clavesVistas.add(clave);
+        puestosVistos.anadir(offer.titulo_puesto, offer.empresa);
         nuevas.push(offer);
     }
 
@@ -158,7 +174,8 @@ export async function procesarOfertas(ofertas: ParsedOffer[]): Promise<ProcessSo
     for (let i = 0; i < aPuntuar.length; i++) {
         const offer = aPuntuar[i];
         try {
-            const ofertaScored = await scoreOffer(offer);
+            // Sin descripción la nota no puede pasar de 74: el modelo solo ha visto el título
+            const ofertaScored = aplicarTopeSinDescripcion(offer, await scoreOffer(offer));
             resultados.push(ofertaScored);
 
             // Se guarda también la descartada para no volver a puntuarla mañana; la vista solo muestra score >= 45
@@ -196,6 +213,7 @@ export async function procesarOfertas(ofertas: ParsedOffer[]): Promise<ProcessSo
         omitidas,
         resultados,
         saved: guardadas,
+        duplicates: duplicadasEntrePortales,
         discardedByScore: descartadasPorScore,
         errors: fallidas,
         pendientes
