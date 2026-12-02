@@ -1,1 +1,230 @@
-@import "tailwindcss"; 
+@import "tailwindcss";
+
+@theme {
+  /* Tipografía: IBM Plex Sans (UI técnica) + IBM Plex Mono (cifras, scores, fechas) */
+  --font-sans: "IBM Plex Sans", ui-sans-serif, system-ui, -apple-system, sans-serif;
+  --font-mono: "IBM Plex Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+
+  /* 60% Base Midnight Slate (evoca precisión, profundidad e inteligencia sin fatiga de negro puro) */
+  --color-canvas: #0b0f19;
+  --color-surface: #111827;
+  --color-surface-elevated: #172033;
+  --color-surface-subtle: #151d2e;
+  --color-surface-hover: #1c263b;
+  --color-border: #232f46;
+  --color-border-strong: #324260;
+
+  /* Jerarquía tipográfica 3 niveles (contraste AA/AAA verificado sobre #0b0f19 y #111827) */
+  --color-ink: #f1f5f9;
+  --color-ink-secondary: #a8b5cb;
+  --color-ink-muted: #8292ad;
+
+  /* Acento primario (IA / Interacción / Foco): Electric Indigo calibrado para modo oscuro */
+  --color-accent: #6366f1;
+  --color-accent-hover: #818cf8;
+  --color-accent-on-solid: #ffffff;
+  --color-accent-soft: #1c2144;
+  --color-accent-border: #373f7a;
+  --color-accent-ink: #a5b4fc;
+
+  /* Señal positiva / Match técnico / Pipeline vivo: Emerald-Mint */
+  --color-match: #10b981;
+  --color-match-soft: #0c2a24;
+  --color-match-border: #165b49;
+  --color-match-ink: #34d399;
+
+  /* Señal de velocidad / Remoto / Datos: Sky Cyan */
+  --color-sky: #38bdf8;
+  --color-sky-soft: #0e2638;
+  --color-sky-border: #1d4f72;
+  --color-sky-ink: #7dd3fc;
+
+  /* Protagonismo para tu espacio de Feedback y Notas: Warm Amber-Gold */
+  --color-feedback: #f59e0b;
+  --color-feedback-hover: #fbbf24;
+  --color-feedback-on-solid: #1f1302;
+  --color-feedback-bg: #1e180c;
+  --color-feedback-surface: #15120a;
+  --color-feedback-border: #6b4c12;
+  --color-feedback-ink: #fcd34d;
+
+  /* Escala semántica del score (anillo SVG + número mono) */
+  --color-score-high-bg: #0c2a24;
+  --color-score-high-ink: #34d399;
+  --color-score-high-border: #165b49;
+  --color-score-high-bar: #10b981;
+
+  --color-score-mid-bg: #241b0b;
+  --color-score-mid-ink: #fbbf24;
+  --color-score-mid-border: #5f4412;
+  --color-score-mid-bar: #f59e0b;
+
+  --color-score-low-bg: #161f30;
+  --color-score-low-ink: #a8b5cb;
+  --color-score-low-border: #2c3a54;
+  --color-score-low-bar: #64748b;
+
+  /* Estados operativos */
+  --color-danger-bg: #29131a;
+  --color-danger-ink: #fda4af;
+  --color-danger-border: #632435;
+
+  --color-warn-bg: #241b0b;
+  --color-warn-ink: #fcd34d;
+  --color-warn-border: #5f4412;
+
+  /* Radios contenidos (máximo 8px) */
+  --radius-sm: 4px;
+  --radius-md: 6px;
+  --radius-lg: 8px;
+}
+
+/* Modo claro alternativo: perla fría + indigo profundo + esmeralda + ámbar cálido */
+:root[data-theme="light"] {
+  --color-canvas: #f5f7fb;
+  --color-surface: #ffffff;
+  --color-surface-elevated: #ffffff;
+  --color-surface-subtle: #edf1f7;
+  --color-surface-hover: #e7edf6;
+  --color-border: #dde3ee;
+  --color-border-strong: #c5cfe0;
+
+  --color-ink: #0f172a;
+  --color-ink-secondary: #475569;
+  --color-ink-muted: #5c6b80;
+
+  --color-accent: #4f46e5;
+  --color-accent-hover: #4338ca;
+  --color-accent-on-solid: #ffffff;
+  --color-accent-soft: #eef2ff;
+  --color-accent-border: #c7d2fe;
+  --color-accent-ink: #3730a3;
+
+  --color-match: #059669;
+  --color-match-soft: #ecfdf5;
+  --color-match-border: #a7f3d0;
+  --color-match-ink: #065f46;
+
+  --color-sky: #0284c7;
+  --color-sky-soft: #f0f9ff;
+  --color-sky-border: #bae6fd;
+  --color-sky-ink: #075985;
+
+  --color-feedback: #d97706;
+  --color-feedback-hover: #b45309;
+  --color-feedback-on-solid: #ffffff;
+  --color-feedback-bg: #fffbeb;
+  --color-feedback-surface: #ffffff;
+  --color-feedback-border: #fcd34d;
+  --color-feedback-ink: #92400e;
+
+  --color-score-high-bg: #ecfdf5;
+  --color-score-high-ink: #065f46;
+  --color-score-high-border: #a7f3d0;
+  --color-score-high-bar: #059669;
+
+  --color-score-mid-bg: #fffbeb;
+  --color-score-mid-ink: #92400e;
+  --color-score-mid-border: #fde68a;
+  --color-score-mid-bar: #d97706;
+
+  --color-score-low-bg: #edf1f7;
+  --color-score-low-ink: #334155;
+  --color-score-low-border: #cbd5e1;
+  --color-score-low-bar: #64748b;
+
+  --color-danger-bg: #fef2f2;
+  --color-danger-ink: #991b1b;
+  --color-danger-border: #fecaca;
+
+  --color-warn-bg: #fffbeb;
+  --color-warn-ink: #92400e;
+  --color-warn-border: #fde68a;
+}
+
+@layer base {
+  html {
+    font-family: var(--font-sans);
+    background-color: var(--color-canvas);
+    color: var(--color-ink);
+    color-scheme: dark;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+  }
+
+  html[data-theme="light"] {
+    color-scheme: light;
+  }
+
+  body {
+    margin: 0;
+    background-color: var(--color-canvas);
+    color: var(--color-ink);
+    font-size: 14px;
+    line-height: 1.5;
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--color-accent);
+    outline-offset: 2px;
+  }
+}
+
+/* Evita parpadeos asincronos entre elementos con y sin transition al cambiar de tema */
+.theme-switching *,
+.theme-switching *::before,
+.theme-switching *::after {
+  transition: none !important;
+}
+
+/* Atmósfera superior estilo Linear / Raycast: luz sutil indigo + esmeralda + malla arquitectónica */
+.ambient-header {
+  position: relative;
+  background-color: var(--color-surface);
+  background-image:
+    radial-gradient(ellipse 52% 220px at 12% -55px, rgba(99, 102, 241, 0.28), transparent 70%),
+    radial-gradient(ellipse 40% 180px at 42% -65px, rgba(56, 189, 248, 0.14), transparent 72%),
+    radial-gradient(ellipse 42% 170px at 86% -60px, rgba(16, 185, 129, 0.16), transparent 70%),
+    linear-gradient(rgba(148, 163, 184, 0.04) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(148, 163, 184, 0.04) 1px, transparent 1px);
+  background-size: 100% 100%, 100% 100%, 100% 100%, 28px 28px, 28px 28px;
+}
+
+:root[data-theme="light"] .ambient-header {
+  background-image:
+    radial-gradient(ellipse 52% 200px at 12% -55px, rgba(79, 70, 229, 0.11), transparent 70%),
+    radial-gradient(ellipse 40% 160px at 42% -65px, rgba(2, 132, 199, 0.07), transparent 72%),
+    radial-gradient(ellipse 42% 160px at 86% -60px, rgba(5, 150, 105, 0.08), transparent 70%),
+    linear-gradient(rgba(15, 23, 42, 0.035) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(15, 23, 42, 0.035) 1px, transparent 1px);
+  background-size: 100% 100%, 100% 100%, 100% 100%, 28px 28px, 28px 28px;
+}
+
+.header-spectrum-bar {
+  height: 2px;
+  background: linear-gradient(90deg, var(--color-accent) 0%, var(--color-sky) 50%, var(--color-match) 100%);
+}
+
+.brand-monogram {
+  background: linear-gradient(135deg, rgba(99, 102, 241, 0.26) 0%, rgba(56, 189, 248, 0.16) 55%, rgba(16, 185, 129, 0.22) 100%);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.14);
+}
+
+:root[data-theme="light"] .brand-monogram {
+  background: linear-gradient(135deg, rgba(79, 70, 229, 0.14) 0%, rgba(2, 132, 199, 0.10) 55%, rgba(5, 150, 105, 0.14) 100%);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.8);
+}
+
+.brand-gradient-text {
+  background: linear-gradient(95deg, #a5b4fc 0%, #7dd3fc 52%, #34d399 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
+:root[data-theme="light"] .brand-gradient-text {
+  background: linear-gradient(95deg, #4338ca 0%, #0369a1 52%, #047857 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
