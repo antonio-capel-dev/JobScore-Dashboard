@@ -24,7 +24,7 @@ function SkeletonRows() {
             {Array.from({ length: 8 }).map((_, idx) => (
                 <div
                     key={idx}
-                    className="grid grid-cols-[56px_minmax(0,1fr)_40px] md:grid-cols-[68px_minmax(0,2fr)_minmax(0,1fr)_minmax(0,1.15fr)_86px_44px] items-center gap-x-3 px-3 sm:px-4 py-3 animate-pulse"
+                    className="grid grid-cols-[58px_minmax(0,1fr)_40px] md:grid-cols-[72px_minmax(0,2fr)_minmax(0,1fr)_minmax(0,1.15fr)_84px_44px] items-center gap-x-3 px-3 sm:px-4 py-3 animate-pulse"
                 >
                     <div className="h-5 w-10 rounded-sm bg-surface-subtle" />
                     <div className="space-y-1.5">
@@ -91,7 +91,7 @@ export function OffersTable({
             {/* Cabecera de columnas en escritorio */}
             <div
                 aria-hidden="true"
-                className="hidden md:grid md:grid-cols-[68px_minmax(0,2fr)_minmax(0,1fr)_minmax(0,1.15fr)_86px_44px] items-center gap-x-3 px-4 py-2 border-b border-border bg-surface-subtle text-xs font-medium text-ink-secondary"
+                className="hidden md:grid md:grid-cols-[72px_minmax(0,2fr)_minmax(0,1fr)_minmax(0,1.15fr)_84px_44px] items-center gap-x-3 px-4 py-2 border-b border-border bg-surface-subtle text-xs font-medium text-ink-secondary"
             >
                 <span>Score</span>
                 <span>Puesto</span>
@@ -131,7 +131,7 @@ export function OffersTable({
                         <button
                             type="button"
                             onClick={onVerHistorico}
-                            className="min-h-10 md:min-h-8 px-3.5 rounded-md bg-accent hover:bg-accent-hover text-surface text-xs font-medium transition-colors"
+                            className="h-10 md:h-8 px-3.5 rounded-md bg-accent hover:bg-accent-hover text-accent-on-solid text-xs font-medium transition-colors"
                         >
                             Ver histórico ({ofertasHistoricas})
                         </button>

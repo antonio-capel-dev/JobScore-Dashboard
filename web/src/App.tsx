@@ -5,6 +5,7 @@ import { supabase } from './api/supabaseClient';
 import { uploadOffersCsv } from './api/offers';
 import { useOffers } from './hooks/useOffers';
 import { useFiltrosOfertas } from './hooks/useFiltrosOfertas';
+import { useTheme } from './hooks/useTheme';
 import { calcularResumenCabecera, exportarOfertasACsv } from './utils/ofertasMetricas';
 import { Header } from './components/Header';
 import { FilterBar } from './components/FilterBar';
@@ -24,6 +25,7 @@ function App() {
     const { offers: todasLasOfertas, cargando, error, recargarOfertas, actualizarEstadoOferta, actualizarNotasOferta } =
         useOffers(session);
 
+    const { tema, alternarTema } = useTheme();
     const puedeEditar = session !== null;
     const arrancandoServidor = cargando && todasLasOfertas.length === 0;
     const vista = puedeEditar ? vistaActual : 'lista';
@@ -85,6 +87,8 @@ function App() {
     return (
         <div className="min-h-screen bg-canvas text-ink">
             <Header
+                tema={tema}
+                onAlternarTema={alternarTema}
                 resumen={resumenCabecera}
                 arrancandoServidor={arrancandoServidor}
                 puedeEditar={puedeEditar}

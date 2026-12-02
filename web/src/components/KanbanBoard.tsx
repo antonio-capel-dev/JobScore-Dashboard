@@ -110,7 +110,7 @@ export function KanbanBoard({ ofertas, onCambiarEstado }: KanbanBoardProps) {
                                                     target="_blank"
                                                     rel="noopener noreferrer"
                                                     aria-label={`Abrir oferta ${oferta.titulo_puesto}`}
-                                                    className="inline-flex items-center gap-1 text-xs font-medium text-accent hover:text-accent-hover"
+                                                    className="inline-flex items-center gap-1 text-xs font-medium text-accent-ink hover:underline"
                                                 >
                                                     <span>Abrir</span>
                                                     <ExternalLink className="w-3.5 h-3.5" strokeWidth={1.75} aria-hidden="true" />

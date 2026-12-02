@@ -17,16 +17,26 @@ interface OfferRowProps {
     onGuardarNotas: (id: number, notas: string) => void | Promise<void>;
 }
 
-function clasesScore(score: number): string {
-    if (score >= 75) return 'bg-score-high-bg text-score-high-ink border-score-high-border';
-    if (score >= 60) return 'bg-score-mid-bg text-score-mid-ink border-score-mid-border';
-    return 'bg-score-low-bg text-score-low-ink border-score-low-border';
-}
-
-function etiquetaScore(score: number): string {
-    if (score >= 75) return 'Encaje alto';
-    if (score >= 60) return 'Plan cercano';
-    return 'Encaje parcial';
+function estilosScore(score: number) {
+    if (score >= 75) {
+        return {
+            caja: 'bg-score-high-bg text-score-high-ink border-score-high-border',
+            barra: 'bg-score-high-bar',
+            etiqueta: 'Encaje alto',
+        };
+    }
+    if (score >= 60) {
+        return {
+            caja: 'bg-score-mid-bg text-score-mid-ink border-score-mid-border',
+            barra: 'bg-score-mid-bar',
+            etiqueta: 'Plan cercano',
+        };
+    }
+    return {
+        caja: 'bg-score-low-bg text-score-low-ink border-score-low-border',
+        barra: 'bg-score-low-bar',
+        etiqueta: 'Encaje parcial',
+    };
 }
 
 export function OfferRow({ oferta, editable, onCambiarEstado, onGuardarNotas }: OfferRowProps) {
@@ -51,6 +61,9 @@ export function OfferRow({ oferta, editable, onCambiarEstado, onGuardarNotas }: 
         }
         return lista;
     })();
+
+    const sc = estilosScore(oferta.score);
+    const scorePorcentaje = Math.max(0, Math.min(100, oferta.score));
     const nueva = esOfertaNueva(oferta.created_at);
     const perfilAnterior = puntuadaConPerfilAnterior(oferta);
     const modalidadTexto = etiquetaModalidad(oferta.modalidad);
@@ -74,17 +87,29 @@ export function OfferRow({ oferta, editable, onCambiarEstado, onGuardarNotas }: 
     const panelId = `detalle-oferta-${oferta.id}`;
 
     return (
-        <div className="border-b border-border bg-surface">
+        <div
+            className={`border-b border-border bg-surface transition-colors ${
+                expandido ? 'border-l-2 border-l-accent' : ''
+            }`}
+        >
             {/* Fila principal: tabla densa en escritorio, 2-3 líneas en móvil */}
-            <div className="grid grid-cols-[56px_minmax(0,1fr)_40px] md:grid-cols-[68px_minmax(0,2fr)_minmax(0,1fr)_minmax(0,1.15fr)_86px_44px] items-center gap-x-3 px-3 sm:px-4 py-2.5 hover:bg-surface-hover/70 transition-colors">
-                {/* Score (siempre número + tono semántico) */}
+            <div className="grid grid-cols-[58px_minmax(0,1fr)_40px] md:grid-cols-[72px_minmax(0,2fr)_minmax(0,1fr)_minmax(0,1.15fr)_84px_44px] items-center gap-x-3 px-3 sm:px-4 py-2.5 hover:bg-surface-hover transition-colors">
+                {/* Score numérico + micro-barra de afinidad proporcional */}
                 <div className="flex items-center">
-                    <span
-                        title={`${oferta.score} puntos · ${etiquetaScore(oferta.score)}`}
-                        className={`inline-flex items-center justify-center min-w-[44px] px-2 py-0.5 rounded-sm border font-mono text-xs font-semibold tabular-nums ${clasesScore(oferta.score)}`}
+                    <div
+                        title={`${oferta.score} puntos · ${sc.etiqueta}`}
+                        className={`w-[50px] px-1.5 pt-1 pb-1 rounded-sm border flex flex-col items-center gap-1 ${sc.caja}`}
                     >
-                        {oferta.score}
-                    </span>
+                        <span className="font-mono text-xs font-semibold leading-none tabular-nums">
+                            {oferta.score}
+                        </span>
+                        <span className="w-full h-[2.5px] rounded-sm bg-border overflow-hidden" aria-hidden="true">
+                            <span
+                                className={`block h-full ${sc.barra}`}
+                                style={{ width: `${scorePorcentaje}%` }}
+                            />
+                        </span>
+                    </div>
                 </div>
 
                 {/* Puesto (botón accesible que despliega detalle) + resumen compacto en móvil */}
@@ -98,7 +123,7 @@ export function OfferRow({ oferta, editable, onCambiarEstado, onGuardarNotas }: 
                     <div className="flex items-start gap-1.5 min-w-0">
                         {expandido ? (
                             <ChevronDown
-                                className="w-4 h-4 text-ink-muted shrink-0 mt-0.5"
+                                className="w-4 h-4 text-accent-ink shrink-0 mt-0.5"
                                 strokeWidth={1.75}
                                 aria-hidden="true"
                             />
@@ -111,11 +136,11 @@ export function OfferRow({ oferta, editable, onCambiarEstado, onGuardarNotas }: 
                         )}
                         <div className="min-w-0 flex-1">
                             <div className="flex items-center gap-2 min-w-0">
-                                <span className="text-sm font-medium text-ink group-hover:text-accent transition-colors line-clamp-2 md:line-clamp-none md:truncate min-w-0">
+                                <span className="text-sm font-medium text-ink group-hover:text-accent-ink transition-colors line-clamp-2 md:line-clamp-none md:truncate min-w-0">
                                     {oferta.titulo_puesto}
                                 </span>
                                 {nueva && (
-                                    <span className="text-xs font-medium text-accent-ink shrink-0">
+                                    <span className="text-xs font-mono text-accent-ink shrink-0">
                                         Nueva
                                     </span>
                                 )}
@@ -146,10 +171,10 @@ export function OfferRow({ oferta, editable, onCambiarEstado, onGuardarNotas }: 
                                 <span className="font-medium text-ink-secondary truncate max-w-[160px]">
                                     {oferta.empresa}
                                 </span>
-                                <span aria-hidden="true">·</span>
+                                <span className="text-border-strong" aria-hidden="true">·</span>
                                 <span className="truncate max-w-[160px]">{lugarYModalidad}</span>
-                                <span aria-hidden="true">·</span>
-                                <span className="text-ink-muted">{fechaRelativa}</span>
+                                <span className="text-border-strong" aria-hidden="true">·</span>
+                                <span className="font-mono text-ink-muted">{fechaRelativa}</span>
                             </div>
                         </div>
                     </div>
@@ -167,7 +192,7 @@ export function OfferRow({ oferta, editable, onCambiarEstado, onGuardarNotas }: 
 
                 {/* Publicada relativa (escritorio) */}
                 <div
-                    className="hidden md:block text-xs text-ink-muted tabular-nums text-right"
+                    className="hidden md:block font-mono text-xs text-ink-muted tabular-nums text-right"
                     title={`Publicada el ${fechaExacta}`}
                 >
                     {fechaRelativa}
@@ -182,7 +207,7 @@ export function OfferRow({ oferta, editable, onCambiarEstado, onGuardarNotas }: 
                             rel="noopener noreferrer"
                             aria-label={`Abrir oferta ${oferta.titulo_puesto}`}
                             title="Abrir oferta original"
-                            className="inline-flex items-center justify-center w-10 h-10 md:w-8 md:h-8 rounded-md text-ink-secondary hover:text-accent hover:bg-accent-soft transition-colors"
+                            className="inline-flex items-center justify-center w-10 h-10 md:w-8 md:h-8 rounded-md text-ink-muted hover:text-accent-ink hover:bg-accent-soft transition-colors"
                         >
                             <ExternalLink className="w-4 h-4" strokeWidth={1.75} aria-hidden="true" />
                         </a>
@@ -194,9 +219,8 @@ export function OfferRow({ oferta, editable, onCambiarEstado, onGuardarNotas }: 
             {expandido && (
                 <div
                     id={panelId}
-                    className="border-t border-border bg-surface-subtle/60 px-4 py-3.5 md:pl-[84px] space-y-3"
+                    className="border-t border-border bg-surface-subtle px-4 py-3.5 md:pl-[88px] space-y-3"
                 >
-                    {/* Stack requerido con tecnologías dominadas marcadas */}
                     {stackAMostrar.length > 0 && (
                         <div className="space-y-1.5">
                             <p className="text-xs font-medium text-ink-secondary">
@@ -225,7 +249,6 @@ export function OfferRow({ oferta, editable, onCambiarEstado, onGuardarNotas }: 
                         </div>
                     )}
 
-                    {/* Metadatos compactos */}
                     <dl className="flex flex-wrap gap-x-5 gap-y-1.5 text-xs text-ink-secondary tabular-nums">
                         <div>
                             <dt className="inline text-ink-muted">Publicada: </dt>
@@ -258,7 +281,7 @@ export function OfferRow({ oferta, editable, onCambiarEstado, onGuardarNotas }: 
                         {(oferta.salario_min || oferta.salario_max) && (
                             <div>
                                 <dt className="inline text-ink-muted">Salario: </dt>
-                                <dd className="inline text-ink font-medium">
+                                <dd className="inline text-ink font-mono font-medium">
                                     {oferta.salario_min ? `${oferta.salario_min.toLocaleString('es-ES')} €` : ''}
                                     {oferta.salario_min && oferta.salario_max ? ' – ' : ''}
                                     {oferta.salario_max ? `${oferta.salario_max.toLocaleString('es-ES')} €` : ''}
@@ -267,7 +290,6 @@ export function OfferRow({ oferta, editable, onCambiarEstado, onGuardarNotas }: 
                         )}
                     </dl>
 
-                    {/* Bloque exclusivo de vista privada: brecha, recomendación, estado y notas */}
                     {editable && (
                         <div className="pt-2.5 border-t border-border space-y-3">
                             {(oferta.brecha_principal || oferta.recomendacion) && (
@@ -309,7 +331,7 @@ export function OfferRow({ oferta, editable, onCambiarEstado, onGuardarNotas }: 
                                                     : (e.target.value as Offer['estado_candidatura']);
                                             void onCambiarEstado(oferta.id, nuevo);
                                         }}
-                                        className="w-full min-h-10 md:min-h-8 px-2.5 rounded-md border border-border-strong bg-surface text-xs text-ink"
+                                        className="w-full h-10 md:h-8 px-2.5 rounded-md border border-border-strong bg-surface text-xs text-ink"
                                     >
                                         <option value="">Sin postular</option>
                                         <option value="enviada">Enviada</option>
@@ -347,7 +369,7 @@ export function OfferRow({ oferta, editable, onCambiarEstado, onGuardarNotas }: 
                                             type="button"
                                             disabled={guardandoNotas}
                                             onClick={handleGuardarNota}
-                                            className="min-h-10 md:min-h-8 px-3 rounded-md bg-accent hover:bg-accent-hover text-surface text-xs font-medium transition-colors disabled:opacity-50"
+                                            className="h-10 md:h-8 px-3 rounded-md bg-accent hover:bg-accent-hover text-accent-on-solid text-xs font-medium transition-colors disabled:opacity-50"
                                         >
                                             {guardandoNotas ? 'Guardando…' : 'Guardar nota'}
                                         </button>

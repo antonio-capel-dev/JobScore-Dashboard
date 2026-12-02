@@ -42,6 +42,9 @@ const SCORES: ReadonlyArray<{ valor: ScoreFiltro; etiqueta: string }> = [
     { valor: 75, etiqueta: '75+' },
 ];
 
+const CLASES_SELECT =
+    'w-full md:w-auto h-10 md:h-8 px-2.5 rounded-md border border-border bg-surface text-xs text-ink hover:border-border-strong transition-colors cursor-pointer';
+
 export function FilterBar({
     busquedaTexto,
     onBusquedaChange,
@@ -78,7 +81,7 @@ export function FilterBar({
                 <div
                     role="group"
                     aria-label="Modalidad"
-                    className="inline-flex rounded-md border border-border bg-surface-subtle p-0.5 w-full sm:w-auto"
+                    className="inline-flex items-center h-10 md:h-8 rounded-md border border-border bg-surface-subtle p-0.5 w-full sm:w-auto"
                 >
                     {MODALIDADES.map((opcion) => {
                         const activa = modalidadSeleccionada === opcion.valor;
@@ -88,10 +91,10 @@ export function FilterBar({
                                 type="button"
                                 onClick={() => onModalidadChange(opcion.valor)}
                                 aria-pressed={activa}
-                                className={`flex-1 sm:flex-none min-h-10 md:min-h-7 px-2.5 text-xs rounded-sm transition-colors ${
+                                className={`flex-1 sm:flex-none h-full px-2.5 text-xs rounded-sm transition-colors ${
                                     activa
-                                        ? 'bg-surface text-ink font-medium border border-border'
-                                        : 'text-ink-secondary hover:text-ink'
+                                        ? 'bg-surface text-ink font-medium border border-border-strong'
+                                        : 'text-ink-secondary hover:text-ink border border-transparent'
                                 }`}
                             >
                                 {opcion.etiqueta}
@@ -107,7 +110,7 @@ export function FilterBar({
                 <div
                     role="group"
                     aria-label="Score mínimo"
-                    className="inline-flex rounded-md border border-border bg-surface-subtle p-0.5 w-full sm:w-auto"
+                    className="inline-flex items-center h-10 md:h-8 rounded-md border border-border bg-surface-subtle p-0.5 w-full sm:w-auto"
                 >
                     {SCORES.map((opcion) => {
                         const activa = scoreMinimo === opcion.valor;
@@ -117,10 +120,10 @@ export function FilterBar({
                                 type="button"
                                 onClick={() => onScoreMinimoChange(opcion.valor)}
                                 aria-pressed={activa}
-                                className={`flex-1 sm:flex-none min-h-10 md:min-h-7 px-2.5 text-xs tabular-nums rounded-sm transition-colors ${
+                                className={`flex-1 sm:flex-none h-full px-2.5 text-xs font-mono tabular-nums rounded-sm transition-colors ${
                                     activa
-                                        ? 'bg-surface text-ink font-medium border border-border'
-                                        : 'text-ink-secondary hover:text-ink'
+                                        ? 'bg-surface text-ink font-medium border border-border-strong'
+                                        : 'text-ink-secondary hover:text-ink border border-transparent'
                                 }`}
                             >
                                 {opcion.etiqueta}
@@ -140,7 +143,7 @@ export function FilterBar({
                     aria-label="Fuente"
                     value={fuenteSeleccionada}
                     onChange={(e) => onFuenteChange(e.target.value)}
-                    className="h-10 md:h-8 px-2.5 py-0 rounded-md border border-border bg-surface text-xs text-ink"
+                    className={CLASES_SELECT}
                 >
                     <option value="todas">Todas las fuentes</option>
                     {fuentesDisponibles.map((fuente) => (
@@ -162,7 +165,7 @@ export function FilterBar({
                         aria-label="Fase de candidatura"
                         value={estadoSeleccionado}
                         onChange={(e) => onEstadoChange(e.target.value as EstadoFiltro)}
-                        className="h-10 md:h-8 px-2.5 py-0 rounded-md border border-border bg-surface text-xs text-ink"
+                        className={CLASES_SELECT}
                     >
                         <option value="todos">Todas las fases</option>
                         <option value="sin_postular">Sin postular</option>
@@ -184,7 +187,7 @@ export function FilterBar({
                     aria-label="Ordenar por"
                     value={ordenEfectivo}
                     onChange={(e) => onOrdenChange(e.target.value as OrdenOfertas)}
-                    className="h-10 md:h-8 px-2.5 py-0 rounded-md border border-border bg-surface text-xs text-ink"
+                    className={CLASES_SELECT}
                 >
                     <option value="score">Orden: mayor score</option>
                     <option value="recientes">Orden: más recientes</option>
@@ -196,7 +199,7 @@ export function FilterBar({
                 <button
                     type="button"
                     onClick={onRestablecer}
-                    className="inline-flex items-center justify-center gap-1 min-h-10 md:min-h-8 px-2 text-xs text-ink-secondary hover:text-ink transition-colors"
+                    className="inline-flex items-center justify-center gap-1 h-10 md:h-8 px-2 text-xs text-ink-secondary hover:text-ink transition-colors"
                 >
                     <RotateCcw className="w-3.5 h-3.5" strokeWidth={1.75} aria-hidden="true" />
                     <span>Restablecer</span>
@@ -208,14 +211,13 @@ export function FilterBar({
     return (
         <section
             aria-label="Filtros de ofertas"
-            className="sticky top-0 z-20 border-b border-border bg-canvas/95 backdrop-blur-xs"
+            className="sticky top-0 z-20 border-b border-border bg-canvas/90 backdrop-blur-md"
         >
             <div className="max-w-[1400px] mx-auto px-4 sm:px-6 py-2.5 space-y-2.5">
-                {/* Fila principal: búsqueda + controles en escritorio / botón desplegable en móvil */}
                 <div className="flex items-center gap-2 flex-wrap">
-                    <div className="relative flex-1 min-w-[180px] md:max-w-xs">
+                    <div className="relative flex-1 min-w-[170px] md:max-w-xs">
                         <Search
-                            className="w-4 h-4 text-ink-muted absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none"
+                            className="w-3.5 h-3.5 text-ink-muted absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none"
                             strokeWidth={1.75}
                             aria-hidden="true"
                         />
@@ -225,7 +227,7 @@ export function FilterBar({
                             placeholder="Buscar puesto, empresa o stack…"
                             value={busquedaTexto}
                             onChange={(e) => onBusquedaChange(e.target.value)}
-                            className="w-full h-10 md:h-8 pl-8 pr-8 rounded-md border border-border bg-surface text-xs text-ink placeholder:text-ink-muted"
+                            className="w-full h-10 md:h-8 pl-8 pr-8 rounded-md border border-border bg-surface text-xs text-ink placeholder:text-ink-muted hover:border-border-strong transition-colors"
                         />
                         {busquedaTexto && (
                             <button
@@ -239,13 +241,12 @@ export function FilterBar({
                         )}
                     </div>
 
-                    {/* Botón desplegable en móvil */}
                     <button
                         type="button"
                         onClick={() => setFiltrosMovilAbiertos((v) => !v)}
                         aria-expanded={filtrosMovilAbiertos}
                         aria-controls="filtros-movil"
-                        className={`md:hidden inline-flex items-center gap-1.5 min-h-10 px-3 rounded-md border text-xs font-medium transition-colors ${
+                        className={`md:hidden inline-flex items-center gap-1.5 h-10 px-3 rounded-md border text-xs font-medium transition-colors ${
                             filtrosMovilAbiertos || conteoFiltrosActivos > 0
                                 ? 'border-accent-border bg-accent-soft text-accent-ink'
                                 : 'border-border bg-surface text-ink'
@@ -258,21 +259,18 @@ export function FilterBar({
                         )}
                     </button>
 
-                    {/* Controles en línea en escritorio */}
                     <div className="hidden md:flex md:flex-wrap md:items-center md:gap-2 flex-1">
                         {controlesSecundarios}
                     </div>
 
-                    {/* Conteo como texto plano tabular */}
                     <p
                         aria-live="polite"
-                        className="text-xs text-ink-muted tabular-nums ml-auto shrink-0"
+                        className="text-xs font-mono text-ink-muted tabular-nums ml-auto shrink-0"
                     >
                         {textoResultados}
                     </p>
                 </div>
 
-                {/* Panel desplegable de filtros en móvil */}
                 {filtrosMovilAbiertos && (
                     <div
                         id="filtros-movil"

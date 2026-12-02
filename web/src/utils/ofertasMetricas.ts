@@ -65,6 +65,8 @@ export interface ResumenCabecera {
     ultimaActualizacion: string | null;
     totalActivas: number;
     totalFuentes: number;
+    encajeAlto: number;
+    remotas: number;
 }
 
 export function calcularResumenCabecera(ofertasActivas: Offer[], todasLasOfertas: Offer[]): ResumenCabecera {
@@ -79,16 +81,22 @@ export function calcularResumenCabecera(ofertasActivas: Offer[], todasLasOfertas
     }
 
     const fuentes = new Set<string>();
+    let encajeAlto = 0;
+    let remotas = 0;
     for (const o of ofertasActivas) {
         if (o.fuente && o.fuente.trim()) {
             fuentes.add(o.fuente.trim().toLowerCase());
         }
+        if (o.score >= 75) encajeAlto += 1;
+        if ((o.modalidad || '').toLowerCase() === 'remoto') remotas += 1;
     }
 
     return {
         ultimaActualizacion: maxTime > 0 ? formatearFechaCorta(new Date(maxTime).toISOString()) : null,
         totalActivas: ofertasActivas.length,
         totalFuentes: fuentes.size,
+        encajeAlto,
+        remotas,
     };
 }
 

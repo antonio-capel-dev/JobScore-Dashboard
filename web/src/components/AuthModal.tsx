@@ -41,7 +41,7 @@ export function AuthModal({ onClose }: AuthModalProps) {
             role="dialog"
             aria-modal="true"
             aria-labelledby="auth-modal-title"
-            className="fixed inset-0 bg-ink/45 flex items-center justify-center p-4 z-50"
+            className="fixed inset-0 bg-canvas/75 backdrop-blur-xs flex items-center justify-center p-4 z-50"
         >
             <div className="bg-surface rounded-lg border border-border-strong p-6 max-w-sm w-full space-y-5 relative">
                 <button
@@ -107,7 +107,7 @@ export function AuthModal({ onClose }: AuthModalProps) {
                     <button
                         type="submit"
                         disabled={cargando}
-                        className="w-full min-h-10 rounded-md bg-accent hover:bg-accent-hover text-surface text-sm font-medium transition-colors disabled:opacity-50"
+                        className="w-full h-10 rounded-md bg-accent hover:bg-accent-hover text-accent-on-solid text-sm font-medium transition-colors disabled:opacity-50"
                     >
                         {cargando ? 'Entrando…' : 'Entrar'}
                     </button>
