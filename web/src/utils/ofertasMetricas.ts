@@ -67,6 +67,9 @@ export interface ResumenCabecera {
     totalFuentes: number;
     encajeAlto: number;
     remotas: number;
+    postuladas: number;
+    conFeedback: number;
+    topSkill: { tecnologia: string; cantidad: number } | null;
 }
 
 export function calcularResumenCabecera(ofertasActivas: Offer[], todasLasOfertas: Offer[]): ResumenCabecera {
@@ -83,13 +86,19 @@ export function calcularResumenCabecera(ofertasActivas: Offer[], todasLasOfertas
     const fuentes = new Set<string>();
     let encajeAlto = 0;
     let remotas = 0;
+    let postuladas = 0;
+    let conFeedback = 0;
     for (const o of ofertasActivas) {
         if (o.fuente && o.fuente.trim()) {
             fuentes.add(o.fuente.trim().toLowerCase());
         }
         if (o.score >= 75) encajeAlto += 1;
         if ((o.modalidad || '').toLowerCase() === 'remoto') remotas += 1;
+        if (o.estado_candidatura) postuladas += 1;
+        if (o.notas && o.notas.trim().length > 0) conFeedback += 1;
     }
+
+    const top = calcularTopTecnologias(ofertasActivas, 1)[0] ?? null;
 
     return {
         ultimaActualizacion: maxTime > 0 ? formatearFechaCorta(new Date(maxTime).toISOString()) : null,
@@ -97,6 +106,9 @@ export function calcularResumenCabecera(ofertasActivas: Offer[], todasLasOfertas
         totalFuentes: fuentes.size,
         encajeAlto,
         remotas,
+        postuladas,
+        conFeedback,
+        topSkill: top ? { tecnologia: top.tecnologia, cantidad: top.cantidad } : null,
     };
 }
 

@@ -21,7 +21,7 @@ interface AnalyticsPanelProps {
 }
 
 const TOOLTIP_STYLE = {
-    backgroundColor: 'var(--color-surface-subtle)',
+    backgroundColor: 'var(--color-surface-elevated)',
     border: '1px solid var(--color-border-strong)',
     borderRadius: '6px',
     fontSize: '12px',
@@ -29,10 +29,21 @@ const TOOLTIP_STYLE = {
     boxShadow: 'none',
 };
 
+const COLORES_EMBUDO = [
+    'var(--color-accent)',
+    'var(--color-sky)',
+    'var(--color-feedback)',
+    'var(--color-match)',
+] as const;
+
 export function AnalyticsPanel({ ofertas, puedeEditar }: AnalyticsPanelProps) {
     const topTecnologias = useMemo(() => calcularTopTecnologias(ofertas, 10), [ofertas]);
     const porSemana = useMemo(() => calcularOfertasPorSemana(ofertas, 8), [ofertas]);
     const ofertas60Mas = useMemo(() => ofertas.filter((o) => o.score >= 60).length, [ofertas]);
+    const totalSemanal = useMemo(
+        () => porSemana.reduce((acc, item) => acc + item.cantidad, 0),
+        [porSemana],
+    );
 
     const embudo = useMemo(
         () => [
@@ -44,14 +55,14 @@ export function AnalyticsPanel({ ofertas, puedeEditar }: AnalyticsPanelProps) {
         [ofertas],
     );
 
-    const alturaTech = Math.max(190, topTecnologias.length * 28 + 20);
+    const alturaTech = Math.max(195, topTecnologias.length * 28 + 20);
 
     return (
         <aside
             aria-label="Análisis del catálogo de ofertas"
-            className="rounded-md border border-border bg-surface divide-y divide-border"
+            className="rounded-lg border border-border bg-surface divide-y divide-border overflow-hidden"
         >
-            {/* 1. Tecnologías más pedidas en ofertas 60+ */}
+            {/* 1. Tecnologías más pedidas en ofertas 60+ (gradiente esmeralda -> cyan) */}
             <section className="p-4 space-y-3">
                 <div className="flex items-baseline justify-between gap-2">
                     <div className="space-y-0.5">
@@ -67,7 +78,7 @@ export function AnalyticsPanel({ ofertas, puedeEditar }: AnalyticsPanelProps) {
                 <div className="flex items-center gap-4 text-xs text-ink-secondary">
                     <span className="inline-flex items-center gap-1.5">
                         <span
-                            className="w-2.5 h-2.5 rounded-sm bg-accent inline-block"
+                            className="w-2.5 h-2.5 rounded-sm bg-match inline-block"
                             aria-hidden="true"
                         />
                         <span>En mi perfil</span>
@@ -93,6 +104,12 @@ export function AnalyticsPanel({ ofertas, puedeEditar }: AnalyticsPanelProps) {
                                 layout="vertical"
                                 margin={{ top: 2, right: 16, left: 4, bottom: 2 }}
                             >
+                                <defs>
+                                    <linearGradient id="gradMatchBar" x1="0" y1="0" x2="1" y2="0">
+                                        <stop offset="0%" stopColor="var(--color-match)" />
+                                        <stop offset="100%" stopColor="var(--color-sky)" />
+                                    </linearGradient>
+                                </defs>
                                 <CartesianGrid
                                     horizontal={false}
                                     strokeDasharray="2 3"
@@ -130,7 +147,7 @@ export function AnalyticsPanel({ ofertas, puedeEditar }: AnalyticsPanelProps) {
                                             key={entry.tecnologia}
                                             fill={
                                                 entry.dominada
-                                                    ? 'var(--color-accent)'
+                                                    ? 'url(#gradMatchBar)'
                                                     : 'var(--color-border-strong)'
                                             }
                                         />
@@ -142,15 +159,22 @@ export function AnalyticsPanel({ ofertas, puedeEditar }: AnalyticsPanelProps) {
                 )}
             </section>
 
-            {/* 2. Ofertas nuevas por semana */}
+            {/* 2. Ofertas nuevas por semana (acento indigo eléctrico para diferenciar visualmente) */}
             <section className="p-4 space-y-3">
-                <div className="space-y-0.5">
-                    <h2 className="text-sm font-semibold text-ink">
-                        Ofertas nuevas por semana
-                    </h2>
-                    <p className="text-xs text-ink-muted">
-                        Actividad reciente del pipeline de ingesta
-                    </p>
+                <div className="flex items-baseline justify-between gap-2">
+                    <div className="space-y-0.5">
+                        <h2 className="text-sm font-semibold text-ink">
+                            Ofertas nuevas por semana
+                        </h2>
+                        <p className="text-xs text-ink-muted">
+                            Pulso semanal del pipeline de ingesta
+                        </p>
+                    </div>
+                    {totalSemanal > 0 && (
+                        <span className="font-mono text-xs text-accent-ink tabular-nums">
+                            {totalSemanal} total
+                        </span>
+                    )}
                 </div>
 
                 {porSemana.length === 0 ? (
@@ -164,6 +188,12 @@ export function AnalyticsPanel({ ofertas, puedeEditar }: AnalyticsPanelProps) {
                                 data={porSemana}
                                 margin={{ top: 6, right: 8, left: -20, bottom: 0 }}
                             >
+                                <defs>
+                                    <linearGradient id="gradWeeklyBar" x1="0" y1="0" x2="0" y2="1">
+                                        <stop offset="0%" stopColor="var(--color-accent-hover)" />
+                                        <stop offset="100%" stopColor="var(--color-accent)" />
+                                    </linearGradient>
+                                </defs>
                                 <CartesianGrid
                                     vertical={false}
                                     strokeDasharray="2 3"
@@ -188,7 +218,7 @@ export function AnalyticsPanel({ ofertas, puedeEditar }: AnalyticsPanelProps) {
                                 />
                                 <Bar
                                     dataKey="cantidad"
-                                    fill="var(--color-accent)"
+                                    fill="url(#gradWeeklyBar)"
                                     radius={[4, 4, 0, 0]}
                                     maxBarSize={26}
                                 />
@@ -198,7 +228,7 @@ export function AnalyticsPanel({ ofertas, puedeEditar }: AnalyticsPanelProps) {
                 )}
             </section>
 
-            {/* 3. Embudo de candidaturas (solo vista privada) */}
+            {/* 3. Embudo de candidaturas (solo vista privada, cada fase con su color semántico) */}
             {puedeEditar && (
                 <section className="p-4 space-y-3">
                     <div className="space-y-0.5">
@@ -238,12 +268,11 @@ export function AnalyticsPanel({ ofertas, puedeEditar }: AnalyticsPanelProps) {
                                     contentStyle={TOOLTIP_STYLE}
                                     formatter={(value) => [`${value} candidaturas`, 'Fase']}
                                 />
-                                <Bar
-                                    dataKey="cantidad"
-                                    fill="var(--color-ink)"
-                                    radius={[4, 4, 0, 0]}
-                                    maxBarSize={26}
-                                />
+                                <Bar dataKey="cantidad" radius={[4, 4, 0, 0]} maxBarSize={26}>
+                                    {embudo.map((item, idx) => (
+                                        <Cell key={item.fase} fill={COLORES_EMBUDO[idx]} />
+                                    ))}
+                                </Bar>
                             </BarChart>
                         </ResponsiveContainer>
                     </div>

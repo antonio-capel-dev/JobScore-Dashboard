@@ -18,23 +18,27 @@ interface OffersTableProps {
     onGuardarNotas: (id: number, notas: string) => void | Promise<void>;
 }
 
-function SkeletonRows() {
+function SkeletonRows({ editable }: { editable: boolean }) {
+    const gridCols = editable
+        ? 'grid-cols-[48px_minmax(0,1fr)_auto] md:grid-cols-[58px_minmax(0,2.1fr)_minmax(0,1fr)_minmax(0,1.05fr)_76px_132px]'
+        : 'grid-cols-[48px_minmax(0,1fr)_40px] md:grid-cols-[58px_minmax(0,2.1fr)_minmax(0,1fr)_minmax(0,1.05fr)_76px_44px]';
+
     return (
         <div role="status" aria-label="Cargando ofertas" className="divide-y divide-border">
-            {Array.from({ length: 8 }).map((_, idx) => (
+            {Array.from({ length: 7 }).map((_, idx) => (
                 <div
                     key={idx}
-                    className="grid grid-cols-[58px_minmax(0,1fr)_40px] md:grid-cols-[72px_minmax(0,2fr)_minmax(0,1fr)_minmax(0,1.15fr)_84px_44px] items-center gap-x-3 px-3 sm:px-4 py-3 animate-pulse"
+                    className={`grid ${gridCols} items-center gap-x-3 px-3 sm:px-4 py-3.5 animate-pulse`}
                 >
-                    <div className="h-5 w-10 rounded-sm bg-surface-subtle" />
-                    <div className="space-y-1.5">
+                    <div className="h-10 w-10 rounded-lg bg-surface-subtle" />
+                    <div className="space-y-2">
                         <div className="h-4 w-3/4 rounded-sm bg-surface-subtle" />
-                        <div className="h-3 w-1/2 rounded-sm bg-surface-subtle md:hidden" />
+                        <div className="h-3 w-1/3 rounded-sm bg-surface-subtle" />
                     </div>
                     <div className="hidden md:block h-3.5 w-2/3 rounded-sm bg-surface-subtle" />
                     <div className="hidden md:block h-3.5 w-3/4 rounded-sm bg-surface-subtle" />
                     <div className="hidden md:block h-3.5 w-12 ml-auto rounded-sm bg-surface-subtle" />
-                    <div className="h-5 w-5 ml-auto rounded-sm bg-surface-subtle" />
+                    <div className="h-6 w-6 ml-auto rounded-sm bg-surface-subtle" />
                 </div>
             ))}
         </div>
@@ -59,7 +63,7 @@ export function OffersTable({
         return (
             <div
                 role="alert"
-                className="rounded-md border border-danger-border bg-danger-bg px-5 py-6 text-center space-y-3"
+                className="rounded-lg border border-danger-border bg-danger-bg px-5 py-6 text-center space-y-3"
             >
                 <AlertCircle
                     className="w-5 h-5 text-danger-ink mx-auto"
@@ -77,7 +81,7 @@ export function OffersTable({
                 <button
                     type="button"
                     onClick={onRecargar}
-                    className="inline-flex items-center gap-1.5 min-h-10 md:min-h-8 px-3.5 rounded-md border border-danger-border bg-surface text-xs font-medium text-danger-ink hover:bg-danger-bg transition-colors"
+                    className="inline-flex items-center gap-1.5 h-10 md:h-8 px-3.5 rounded-md border border-danger-border bg-surface text-xs font-medium text-danger-ink hover:bg-danger-bg transition-colors"
                 >
                     <RefreshCw className="w-3.5 h-3.5" strokeWidth={1.75} aria-hidden="true" />
                     <span>Reintentar conexión</span>
@@ -86,23 +90,27 @@ export function OffersTable({
         );
     }
 
+    const headerGridCols = editable
+        ? 'md:grid-cols-[58px_minmax(0,2.1fr)_minmax(0,1fr)_minmax(0,1.05fr)_76px_132px]'
+        : 'md:grid-cols-[58px_minmax(0,2.1fr)_minmax(0,1fr)_minmax(0,1.05fr)_76px_44px]';
+
     return (
-        <div className="rounded-md border border-border bg-surface overflow-hidden">
+        <div className="rounded-lg border border-border bg-surface overflow-hidden">
             {/* Cabecera de columnas en escritorio */}
             <div
                 aria-hidden="true"
-                className="hidden md:grid md:grid-cols-[72px_minmax(0,2fr)_minmax(0,1fr)_minmax(0,1.15fr)_84px_44px] items-center gap-x-3 px-4 py-2 border-b border-border bg-surface-subtle text-xs font-medium text-ink-secondary"
+                className={`hidden md:grid ${headerGridCols} items-center gap-x-3 px-4 py-2.5 border-b border-border bg-surface-subtle text-xs font-medium text-ink-muted`}
             >
                 <span>Score</span>
-                <span>Puesto</span>
+                <span>Puesto y stack</span>
                 <span>Empresa</span>
                 <span>Lugar y modalidad</span>
                 <span className="text-right">Publicada</span>
-                <span className="sr-only">Enlace</span>
+                <span className="text-right">{editable ? 'Acciones' : ''}</span>
             </div>
 
             {cargando ? (
-                <SkeletonRows />
+                <SkeletonRows editable={editable} />
             ) : ofertas.length > 0 ? (
                 <div>
                     {ofertas.map((oferta) => (
@@ -148,7 +156,7 @@ export function OffersTable({
                     <button
                         type="button"
                         onClick={onRestablecerFiltros}
-                        className="min-h-10 md:min-h-8 px-3.5 rounded-md border border-border-strong bg-surface hover:bg-surface-subtle text-xs font-medium text-ink transition-colors"
+                        className="h-10 md:h-8 px-3.5 rounded-md border border-border-strong bg-surface hover:bg-surface-subtle text-xs font-medium text-ink transition-colors"
                     >
                         Restablecer filtros
                     </button>

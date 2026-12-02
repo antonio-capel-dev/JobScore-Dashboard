@@ -2,13 +2,17 @@ import { useRef, useState } from 'react';
 import {
     Download,
     ExternalLink,
+    Globe,
     Info,
+    Layers,
     LayoutGrid,
     List,
     LogIn,
     LogOut,
     Moon,
+    PenLine,
     RefreshCw,
+    Sparkles,
     Sun,
     Upload,
 } from 'lucide-react';
@@ -28,6 +32,10 @@ interface HeaderProps {
     verHistorico: boolean;
     ofertasHistoricas: number;
     onToggleHistorico: () => void;
+    filtroTopActivo: boolean;
+    onToggleFiltroTop: () => void;
+    filtroRemotoActivo: boolean;
+    onToggleFiltroRemoto: () => void;
     vistaActual: 'lista' | 'kanban';
     onCambiarVista: (vista: 'lista' | 'kanban') => void;
     puedeExportar: boolean;
@@ -50,6 +58,10 @@ export function Header({
     verHistorico,
     ofertasHistoricas,
     onToggleHistorico,
+    filtroTopActivo,
+    onToggleFiltroTop,
+    filtroRemotoActivo,
+    onToggleFiltroRemoto,
     vistaActual,
     onCambiarVista,
     puedeExportar,
@@ -66,29 +78,47 @@ export function Header({
 
     return (
         <header className="ambient-header border-b border-border">
-            <div className="max-w-[1400px] mx-auto px-4 sm:px-6 py-4 space-y-3">
-                <div className="flex flex-col gap-3 lg:flex-row lg:items-start lg:justify-between">
-                    <div className="space-y-1 min-w-0">
-                        <div className="flex items-center gap-2.5 flex-wrap">
-                            <h1 className="text-lg font-semibold tracking-tight text-ink">
-                                Antonio Capel
-                            </h1>
-                            <span className="h-3.5 w-px bg-border-strong" aria-hidden="true" />
-                            <span className="text-xs font-mono text-accent-ink tracking-tight">
-                                JobScore
-                            </span>
-                            <span className="hidden sm:inline text-xs font-mono text-ink-muted">
-                                AI &amp; Data Engineer
-                            </span>
+            <div className="max-w-[1400px] mx-auto px-4 sm:px-6 py-4 space-y-3.5">
+                {/* Fila superior: marca + acciones */}
+                <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
+                    <div className="flex items-start gap-3 min-w-0">
+                        <div
+                            aria-hidden="true"
+                            className="w-9 h-9 rounded-md border border-accent-border bg-accent-soft text-accent-ink font-mono text-sm font-semibold flex items-center justify-center shrink-0 mt-0.5"
+                        >
+                            AC
                         </div>
-                        <p className="text-sm text-ink-secondary max-w-2xl leading-snug">
-                            Ofertas de IA, datos y Python en España, filtradas por reglas y puntuadas cada día con un LLM sobre mi perfil junior.
-                        </p>
+                        <div className="space-y-0.5 min-w-0">
+                            <div className="flex items-center gap-2 flex-wrap">
+                                <h1 className="text-lg font-semibold tracking-tight text-ink">
+                                    Antonio Capel
+                                </h1>
+                                <span className="font-mono text-xs px-1.5 py-0.5 rounded-sm border border-accent-border bg-accent-soft text-accent-ink">
+                                    JobScore · AI &amp; Data
+                                </span>
+                                <span className="hidden sm:inline-flex items-center gap-1.5 text-xs text-match-ink font-mono tabular-nums">
+                                    <span
+                                        className={`w-1.5 h-1.5 rounded-full bg-match ${arrancandoServidor ? 'animate-pulse' : ''}`}
+                                        aria-hidden="true"
+                                    />
+                                    <span>
+                                        {arrancandoServidor
+                                            ? 'Despertando API…'
+                                            : resumen.ultimaActualizacion
+                                              ? `Actualizado ${resumen.ultimaActualizacion}`
+                                              : 'En vivo'}
+                                    </span>
+                                </span>
+                            </div>
+                            <p className="text-sm text-ink-secondary max-w-2xl leading-snug">
+                                Radar diario de ofertas de IA, datos y Python en España, filtradas por reglas y evaluadas con LLM sobre mi perfil junior.
+                            </p>
+                        </div>
                     </div>
 
                     <nav
                         aria-label="Acciones principales"
-                        className="flex flex-wrap items-center gap-x-2.5 gap-y-1.5 text-xs font-medium text-ink-secondary shrink-0"
+                        className="flex flex-wrap items-center gap-x-2 gap-y-1.5 text-xs font-medium text-ink-secondary shrink-0"
                     >
                         {puedeEditar && (
                             <>
@@ -120,7 +150,7 @@ export function Header({
                                         aria-pressed={vistaActual === 'lista'}
                                         className={`inline-flex items-center gap-1 h-9 md:h-7 px-2.5 rounded-sm transition-colors ${
                                             vistaActual === 'lista'
-                                                ? 'bg-surface text-ink font-medium border border-border-strong'
+                                                ? 'bg-surface-elevated text-ink font-medium border border-border-strong'
                                                 : 'text-ink-secondary hover:text-ink'
                                         }`}
                                     >
@@ -133,7 +163,7 @@ export function Header({
                                         aria-pressed={vistaActual === 'kanban'}
                                         className={`inline-flex items-center gap-1 h-9 md:h-7 px-2.5 rounded-sm transition-colors ${
                                             vistaActual === 'kanban'
-                                                ? 'bg-surface text-ink font-medium border border-border-strong'
+                                                ? 'bg-surface-elevated text-ink font-medium border border-border-strong'
                                                 : 'text-ink-secondary hover:text-ink'
                                         }`}
                                     >
@@ -162,7 +192,7 @@ export function Header({
                             href={REPO_URL}
                             target="_blank"
                             rel="noopener noreferrer"
-                            className="inline-flex items-center gap-1 h-10 md:h-8 px-1.5 hover:text-ink transition-colors"
+                            className="inline-flex items-center gap-1 h-10 md:h-8 px-2 hover:text-ink transition-colors"
                         >
                             <span>GitHub</span>
                             <ExternalLink className="w-3.5 h-3.5" strokeWidth={1.75} aria-hidden="true" />
@@ -173,7 +203,7 @@ export function Header({
                             onClick={() => setMostrarPipeline((v) => !v)}
                             aria-expanded={mostrarPipeline}
                             aria-controls="panel-como-funciona"
-                            className={`inline-flex items-center gap-1 h-10 md:h-8 px-1.5 transition-colors ${
+                            className={`inline-flex items-center gap-1 h-10 md:h-8 px-2 transition-colors ${
                                 mostrarPipeline ? 'text-accent-ink' : 'hover:text-ink'
                             }`}
                         >
@@ -185,7 +215,7 @@ export function Header({
                             type="button"
                             onClick={onExportarCsv}
                             disabled={!puedeExportar}
-                            className="inline-flex items-center gap-1 h-10 md:h-8 px-1.5 hover:text-ink transition-colors disabled:opacity-40"
+                            className="inline-flex items-center gap-1 h-10 md:h-8 px-2 hover:text-ink transition-colors disabled:opacity-40"
                         >
                             <Download className="w-3.5 h-3.5" strokeWidth={1.75} aria-hidden="true" />
                             <span>Exportar CSV</span>
@@ -210,7 +240,7 @@ export function Header({
                         {puedeEditar ? (
                             <div className="inline-flex items-center gap-2">
                                 {emailUsuario && (
-                                    <span className="text-ink-muted hidden sm:inline truncate max-w-[180px]">
+                                    <span className="text-ink-muted hidden sm:inline truncate max-w-[170px]">
                                         {emailUsuario}
                                     </span>
                                 )}
@@ -227,7 +257,7 @@ export function Header({
                             <button
                                 type="button"
                                 onClick={onAbrirLogin}
-                                className="inline-flex items-center gap-1.5 h-10 md:h-8 px-2.5 rounded-md border border-border-strong bg-surface-subtle text-ink hover:bg-surface-hover transition-colors"
+                                className="inline-flex items-center gap-1.5 h-10 md:h-8 px-3 rounded-md bg-accent hover:bg-accent-hover text-accent-on-solid transition-colors"
                             >
                                 <LogIn className="w-3.5 h-3.5" strokeWidth={1.75} aria-hidden="true" />
                                 <span>Iniciar sesión</span>
@@ -236,70 +266,118 @@ export function Header({
                     </nav>
                 </div>
 
-                {/* Franja compacta de datos vivos con señal de pipeline activo */}
-                <div className="pt-2.5 border-t border-border/80 flex flex-wrap items-center justify-between gap-x-4 gap-y-1.5 text-xs tabular-nums">
-                    <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-ink-secondary">
-                        <span className="inline-flex items-center gap-2 text-ink">
-                            <span
-                                className={`w-2 h-2 rounded-full bg-accent ${arrancandoServidor ? 'animate-pulse' : ''}`}
-                                aria-hidden="true"
-                            />
-                            <span className="font-medium">
-                                {arrancandoServidor
-                                    ? 'Despertando API en Render…'
-                                    : resumen.ultimaActualizacion
-                                      ? `Actualizado el ${resumen.ultimaActualizacion}`
-                                      : 'Pipeline activo'}
+                {/* Franja bento compacta (4 señales reales con psicología del color, oculta 2 en móvil para priorizar la tabla) */}
+                <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5 tabular-nums">
+                    {/* 1. Volumen activo + enlace histórico */}
+                    <div className="rounded-md border border-border bg-surface-subtle/90 px-3 py-2 flex items-center justify-between gap-2">
+                        <div className="min-w-0">
+                            <span className="text-xs text-ink-muted block truncate">
+                                {verHistorico ? 'Catálogo total' : `Últimos ${DIAS_VENTANA_PUBLICA} d`}
                             </span>
-                        </span>
-
-                        {!arrancandoServidor && (
-                            <>
-                                <span className="text-border-strong" aria-hidden="true">·</span>
-                                <span>
-                                    <strong className="font-mono font-medium text-ink">{resumen.totalActivas}</strong>{' '}
-                                    {resumen.totalActivas === 1 ? 'oferta activa' : 'ofertas activas'}
+                            <div className="flex items-baseline gap-1.5">
+                                <span className="font-mono text-base font-semibold text-ink">
+                                    {arrancandoServidor ? '—' : resumen.totalActivas}
                                 </span>
-                                <span className="text-border-strong" aria-hidden="true">·</span>
-                                <span>
-                                    <strong className="font-mono font-medium text-accent-ink">{resumen.encajeAlto}</strong>{' '}
-                                    con score 75+
+                                <span className="hidden sm:inline text-xs text-ink-secondary truncate">
+                                    {resumen.totalFuentes > 0 ? `${resumen.totalFuentes} fuentes` : 'ofertas'}
                                 </span>
-                                <span className="hidden sm:inline text-border-strong" aria-hidden="true">·</span>
-                                <span className="hidden sm:inline">
-                                    <strong className="font-mono font-medium text-ink">{resumen.remotas}</strong>{' '}
-                                    en remoto
-                                </span>
-                                {resumen.totalFuentes > 0 && (
-                                    <>
-                                        <span className="text-border-strong" aria-hidden="true">·</span>
-                                        <span>
-                                            <strong className="font-mono font-medium text-ink">{resumen.totalFuentes}</strong>{' '}
-                                            {resumen.totalFuentes === 1 ? 'fuente' : 'fuentes'}
-                                        </span>
-                                    </>
-                                )}
-                            </>
-                        )}
-                    </div>
-
-                    {!puedeEditar && ofertasHistoricas > 0 && (
-                        <div className="flex items-center gap-2 text-ink-muted">
-                            <span>
-                                {verHistorico
-                                    ? 'Histórico completo'
-                                    : `Últimos ${DIAS_VENTANA_PUBLICA} días`}
-                            </span>
-                            <span className="text-border-strong" aria-hidden="true">·</span>
+                            </div>
+                        </div>
+                        {!puedeEditar && ofertasHistoricas > 0 ? (
                             <button
                                 type="button"
                                 onClick={onToggleHistorico}
-                                className="text-accent-ink hover:underline underline-offset-2 font-medium"
+                                className="text-xs font-medium text-accent-ink hover:underline shrink-0"
                             >
-                                {verHistorico
-                                    ? `Ver solo ${DIAS_VENTANA_PUBLICA} d`
-                                    : `Ver histórico (+${ofertasHistoricas})`}
+                                {verHistorico ? 'Solo 30 d' : `+${ofertasHistoricas} hist.`}
                             </button>
+                        ) : (
+                            <Layers className="w-4 h-4 text-ink-muted shrink-0" strokeWidth={1.75} aria-hidden="true" />
+                        )}
+                    </div>
+
+                    {/* 2. Top Match 75+ (esmeralda · clicable) */}
+                    <button
+                        type="button"
+                        onClick={onToggleFiltroTop}
+                        aria-pressed={filtroTopActivo}
+                        className={`text-left rounded-md border px-3 py-2 flex items-center justify-between gap-2 transition-colors ${
+                            filtroTopActivo
+                                ? 'border-match bg-match-soft'
+                                : 'border-match-border/70 bg-match-soft/45 hover:border-match'
+                        }`}
+                    >
+                        <div className="min-w-0">
+                            <span className="text-xs text-match-ink block">Encaje alto (75+)</span>
+                            <div className="flex items-baseline gap-2">
+                                <span className="font-mono text-base font-semibold text-match-ink">
+                                    {arrancandoServidor ? '—' : resumen.encajeAlto}
+                                </span>
+                                <span className="text-xs text-ink-secondary truncate">
+                                    {filtroTopActivo ? 'Filtro activo' : 'Clic para filtrar'}
+                                </span>
+                            </div>
+                        </div>
+                        <Sparkles className="w-4 h-4 text-match-ink shrink-0" strokeWidth={1.75} aria-hidden="true" />
+                    </button>
+
+                    {/* 3. Remoto (sky cyan · clicable · solo desde lg para mantener móvil ligero) */}
+                    <button
+                        type="button"
+                        onClick={onToggleFiltroRemoto}
+                        aria-pressed={filtroRemotoActivo}
+                        className={`hidden lg:flex text-left rounded-md border px-3 py-2 items-center justify-between gap-2 transition-colors ${
+                            filtroRemotoActivo
+                                ? 'border-sky bg-sky-soft'
+                                : 'border-sky-border/70 bg-sky-soft/45 hover:border-sky'
+                        }`}
+                    >
+                        <div className="min-w-0">
+                            <span className="text-xs text-sky-ink block">100% Remoto</span>
+                            <div className="flex items-baseline gap-2">
+                                <span className="font-mono text-base font-semibold text-sky-ink">
+                                    {arrancandoServidor ? '—' : resumen.remotas}
+                                </span>
+                                <span className="text-xs text-ink-secondary truncate">
+                                    {filtroRemotoActivo ? 'Filtro activo' : 'España'}
+                                </span>
+                            </div>
+                        </div>
+                        <Globe className="w-4 h-4 text-sky-ink shrink-0" strokeWidth={1.75} aria-hidden="true" />
+                    </button>
+
+                    {/* 4. Pública: Skill #1 (indigo) · Privada: Tu feedback & candidaturas (ámbar cálido) */}
+                    {puedeEditar ? (
+                        <div className="hidden lg:flex rounded-md border border-feedback-border bg-feedback-bg px-3 py-2 items-center justify-between gap-2">
+                            <div className="min-w-0">
+                                <span className="text-xs text-feedback-ink block">Tu seguimiento</span>
+                                <div className="flex items-baseline gap-2">
+                                    <span className="font-mono text-base font-semibold text-feedback-ink">
+                                        {resumen.postuladas}
+                                    </span>
+                                    <span className="text-xs text-ink-secondary truncate">
+                                        {resumen.conFeedback} con feedback
+                                    </span>
+                                </div>
+                            </div>
+                            <PenLine className="w-4 h-4 text-feedback-ink shrink-0" strokeWidth={1.75} aria-hidden="true" />
+                        </div>
+                    ) : (
+                        <div className="hidden lg:flex rounded-md border border-accent-border/70 bg-accent-soft/45 px-3 py-2 items-center justify-between gap-2">
+                            <div className="min-w-0">
+                                <span className="text-xs text-accent-ink block">Skill #1 en ofertas 60+</span>
+                                <div className="flex items-baseline gap-2">
+                                    <span className="font-mono text-base font-semibold text-ink truncate">
+                                        {arrancandoServidor || !resumen.topSkill ? '—' : resumen.topSkill.tecnologia}
+                                    </span>
+                                    {resumen.topSkill && (
+                                        <span className="text-xs text-ink-secondary shrink-0">
+                                            {resumen.topSkill.cantidad} ofertas
+                                        </span>
+                                    )}
+                                </div>
+                            </div>
+                            <span className="font-mono text-xs text-accent-ink shrink-0">#1</span>
                         </div>
                     )}
                 </div>
@@ -316,7 +394,7 @@ export function Header({
                             Scraping diario → Filtro por reglas → Puntuación con LLM → Supabase → Este panel
                         </p>
                         <p className="text-ink-secondary">
-                            Cada mañana se ingestan ofertas de varios portales, se descartan las inviables antes de llamar al modelo y se publican las de puntuación 45 o superior. En la vista pública solo se muestra el catálogo y el encaje técnico; el estado de candidatura, las notas, la brecha y la recomendación son privados.
+                            Cada mañana se ingestan ofertas de varios portales, se descartan las inviables antes de llamar al modelo y se publican las de puntuación 45 o superior. En la vista pública solo se muestra el catálogo y el encaje técnico; el estado de candidatura, tu feedback personal, la brecha y la recomendación son privados.
                         </p>
                     </div>
                 </div>

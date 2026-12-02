@@ -96,6 +96,10 @@ function App() {
                 verHistorico={filtros.verHistorico}
                 ofertasHistoricas={filtros.ofertasHistoricas}
                 onToggleHistorico={() => filtros.setVerHistorico((v) => !v)}
+                filtroTopActivo={filtros.scoreMinimo === 75}
+                onToggleFiltroTop={() => filtros.setScoreMinimo((s) => (s === 75 ? 0 : 75))}
+                filtroRemotoActivo={filtros.modalidadSeleccionada === 'remoto'}
+                onToggleFiltroRemoto={() => filtros.setModalidadSeleccionada((m) => (m === 'remoto' ? 'todas' : 'remoto'))}
                 vistaActual={vista}
                 onCambiarVista={setVistaActual}
                 puedeExportar={filtros.ofertasFiltradas.length > 0}

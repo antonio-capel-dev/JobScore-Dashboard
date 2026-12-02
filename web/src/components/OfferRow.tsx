@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Check, ChevronDown, ChevronRight, ExternalLink, StickyNote } from 'lucide-react';
+import { Check, ChevronDown, ChevronRight, ExternalLink, PenLine } from 'lucide-react';
 import type { Offer } from '../types/offer';
 import { puntuadaConPerfilAnterior } from '../utils/vistaPublica';
 import {
@@ -9,6 +9,8 @@ import {
     formatearFechaCompleta,
     formatearFechaRelativa,
 } from '../utils/ofertasMetricas';
+import { ScoreRing } from './ScoreRing';
+import { FeedbackStudio } from './FeedbackStudio';
 
 interface OfferRowProps {
     oferta: Offer;
@@ -17,108 +19,122 @@ interface OfferRowProps {
     onGuardarNotas: (id: number, notas: string) => void | Promise<void>;
 }
 
-function estilosScore(score: number) {
-    if (score >= 75) {
-        return {
-            caja: 'bg-score-high-bg text-score-high-ink border-score-high-border',
-            barra: 'bg-score-high-bar',
-            etiqueta: 'Encaje alto',
-        };
+const AVATAR_TONOS = [
+    'bg-accent-soft text-accent-ink border-accent-border',
+    'bg-match-soft text-match-ink border-match-border',
+    'bg-sky-soft text-sky-ink border-sky-border',
+    'bg-feedback-bg text-feedback-ink border-feedback-border',
+] as const;
+
+function tonoEmpresa(nombre: string): string {
+    let hash = 0;
+    for (let i = 0; i < nombre.length; i++) {
+        hash = (hash * 31 + nombre.charCodeAt(i)) % AVATAR_TONOS.length;
     }
-    if (score >= 60) {
-        return {
-            caja: 'bg-score-mid-bg text-score-mid-ink border-score-mid-border',
-            barra: 'bg-score-mid-bar',
-            etiqueta: 'Plan cercano',
-        };
+    return AVATAR_TONOS[Math.abs(hash) % AVATAR_TONOS.length];
+}
+
+function inicialEmpresa(nombre: string): string {
+    const limpio = (nombre || '').trim();
+    if (!limpio || limpio.toLowerCase() === 'no indicada' || limpio.toLowerCase() === 'confidencial') {
+        return '·';
     }
-    return {
-        caja: 'bg-score-low-bg text-score-low-ink border-score-low-border',
-        barra: 'bg-score-low-bar',
-        etiqueta: 'Encaje parcial',
-    };
+    return limpio[0].toUpperCase();
+}
+
+function puntoModalidad(modalidad: string | null | undefined): string {
+    switch ((modalidad || '').toLowerCase()) {
+        case 'remoto':
+            return 'bg-sky';
+        case 'hibrido':
+            return 'bg-accent';
+        default:
+            return 'bg-ink-muted';
+    }
+}
+
+function badgeEstado(estado: Offer['estado_candidatura']): string {
+    switch (estado) {
+        case 'enviada':
+            return 'bg-accent-soft text-accent-ink border-accent-border';
+        case 'respuesta':
+            return 'bg-sky-soft text-sky-ink border-sky-border';
+        case 'entrevista':
+            return 'bg-feedback-bg text-feedback-ink border-feedback-border';
+        case 'oferta':
+            return 'bg-match-soft text-match-ink border-match-border';
+        default:
+            return 'bg-surface-subtle text-ink-secondary border-border';
+    }
 }
 
 export function OfferRow({ oferta, editable, onCambiarEstado, onGuardarNotas }: OfferRowProps) {
     const [expandido, setExpandido] = useState(false);
-    const [textoNotas, setTextoNotas] = useState(oferta.notas ?? '');
-    const [guardandoNotas, setGuardandoNotas] = useState(false);
-    const [notaGuardada, setNotaGuardada] = useState(false);
+    const [enfocarFeedback, setEnfocarFeedback] = useState(false);
 
     const coincidentesNorm = new Set(
         (oferta.tecnologias_coincidentes ?? []).map((t) => t.trim().toLowerCase()),
     );
+
     const stackAMostrar = (() => {
         const vistas = new Set<string>();
-        const lista: string[] = [];
-        for (const raw of [...(oferta.stack_tecnologico ?? []), ...(oferta.tecnologias_coincidentes ?? [])]) {
+        const lista: Array<{ nombre: string; coincide: boolean }> = [];
+        for (const raw of [...(oferta.tecnologias_coincidentes ?? []), ...(oferta.stack_tecnologico ?? [])]) {
             const limpia = raw.trim();
             if (!limpia) continue;
             const clave = limpia.toLowerCase();
             if (vistas.has(clave)) continue;
             vistas.add(clave);
-            lista.push(limpia);
+            lista.push({ nombre: limpia, coincide: coincidentesNorm.has(clave) });
         }
         return lista;
     })();
 
-    const sc = estilosScore(oferta.score);
-    const scorePorcentaje = Math.max(0, Math.min(100, oferta.score));
+    const previewStack = stackAMostrar.slice(0, 3);
     const nueva = esOfertaNueva(oferta.created_at);
     const perfilAnterior = puntuadaConPerfilAnterior(oferta);
     const modalidadTexto = etiquetaModalidad(oferta.modalidad);
     const fechaRelativa = formatearFechaRelativa(oferta.fecha_publicacion || oferta.fecha_scrape);
     const fechaExacta = formatearFechaCompleta(oferta.fecha_publicacion || oferta.fecha_scrape);
-    const lugarYModalidad = oferta.ubicacion
-        ? `${oferta.ubicacion} · ${modalidadTexto}`
-        : modalidadTexto;
+    const tieneNotas = Boolean(oferta.notas && oferta.notas.trim().length > 0);
+    const panelId = `detalle-oferta-${oferta.id}`;
 
-    const handleGuardarNota = async () => {
-        setGuardandoNotas(true);
-        setNotaGuardada(false);
-        try {
-            await onGuardarNotas(oferta.id, textoNotas);
-            setNotaGuardada(true);
-        } finally {
-            setGuardandoNotas(false);
-        }
+    const abrirDirectoAFeedback = () => {
+        setExpandido(true);
+        setEnfocarFeedback(true);
     };
 
-    const panelId = `detalle-oferta-${oferta.id}`;
+    const toggleExpandido = () => {
+        setEnfocarFeedback(false);
+        setExpandido((v) => !v);
+    };
+
+    const gridCols = editable
+        ? 'grid-cols-[48px_minmax(0,1fr)_auto] md:grid-cols-[58px_minmax(0,2.1fr)_minmax(0,1fr)_minmax(0,1.05fr)_76px_132px]'
+        : 'grid-cols-[48px_minmax(0,1fr)_40px] md:grid-cols-[58px_minmax(0,2.1fr)_minmax(0,1fr)_minmax(0,1.05fr)_76px_44px]';
 
     return (
         <div
             className={`border-b border-border bg-surface transition-colors ${
-                expandido ? 'border-l-2 border-l-accent' : ''
+                expandido ? 'border-l-[3px] border-l-accent bg-surface-elevated/40' : ''
             }`}
         >
-            {/* Fila principal: tabla densa en escritorio, 2-3 líneas en móvil */}
-            <div className="grid grid-cols-[58px_minmax(0,1fr)_40px] md:grid-cols-[72px_minmax(0,2fr)_minmax(0,1fr)_minmax(0,1.15fr)_84px_44px] items-center gap-x-3 px-3 sm:px-4 py-2.5 hover:bg-surface-hover transition-colors">
-                {/* Score numérico + micro-barra de afinidad proporcional */}
+            {/* Fila principal */}
+            <div
+                className={`grid ${gridCols} items-center gap-x-3 px-3 sm:px-4 py-3 hover:bg-surface-hover/85 transition-colors`}
+            >
+                {/* 1. Score como anillo radial SVG */}
                 <div className="flex items-center">
-                    <div
-                        title={`${oferta.score} puntos · ${sc.etiqueta}`}
-                        className={`w-[50px] px-1.5 pt-1 pb-1 rounded-sm border flex flex-col items-center gap-1 ${sc.caja}`}
-                    >
-                        <span className="font-mono text-xs font-semibold leading-none tabular-nums">
-                            {oferta.score}
-                        </span>
-                        <span className="w-full h-[2.5px] rounded-sm bg-border overflow-hidden" aria-hidden="true">
-                            <span
-                                className={`block h-full ${sc.barra}`}
-                                style={{ width: `${scorePorcentaje}%` }}
-                            />
-                        </span>
-                    </div>
+                    <ScoreRing score={oferta.score} size={42} />
                 </div>
 
-                {/* Puesto (botón accesible que despliega detalle) + resumen compacto en móvil */}
+                {/* 2. Puesto + chips inline de stack + preview de tu feedback (solo privada) */}
                 <button
                     type="button"
-                    onClick={() => setExpandido((v) => !v)}
+                    onClick={toggleExpandido}
                     aria-expanded={expandido}
                     aria-controls={panelId}
-                    className="text-left min-w-0 py-1 group focus-visible:rounded-sm"
+                    className="text-left min-w-0 py-0.5 group focus-visible:rounded-sm"
                 >
                     <div className="flex items-start gap-1.5 min-w-0">
                         {expandido ? (
@@ -129,18 +145,18 @@ export function OfferRow({ oferta, editable, onCambiarEstado, onGuardarNotas }: 
                             />
                         ) : (
                             <ChevronRight
-                                className="w-4 h-4 text-ink-muted shrink-0 mt-0.5 group-hover:text-ink"
+                                className="w-4 h-4 text-ink-muted shrink-0 mt-0.5 group-hover:text-accent-ink transition-colors"
                                 strokeWidth={1.75}
                                 aria-hidden="true"
                             />
                         )}
-                        <div className="min-w-0 flex-1">
+                        <div className="min-w-0 flex-1 space-y-1">
                             <div className="flex items-center gap-2 min-w-0">
                                 <span className="text-sm font-medium text-ink group-hover:text-accent-ink transition-colors line-clamp-2 md:line-clamp-none md:truncate min-w-0">
                                     {oferta.titulo_puesto}
                                 </span>
                                 {nueva && (
-                                    <span className="text-xs font-mono text-accent-ink shrink-0">
+                                    <span className="text-xs font-mono px-1.5 rounded-sm border border-match-border bg-match-soft text-match-ink shrink-0">
                                         Nueva
                                     </span>
                                 )}
@@ -153,26 +169,56 @@ export function OfferRow({ oferta, editable, onCambiarEstado, onGuardarNotas }: 
                                     </span>
                                 )}
                                 {editable && oferta.estado_candidatura && (
-                                    <span className="text-xs font-medium text-accent-ink border border-accent-border bg-accent-soft px-1.5 rounded-sm shrink-0">
+                                    <span
+                                        className={`text-xs font-medium px-1.5 rounded-sm border shrink-0 ${badgeEstado(oferta.estado_candidatura)}`}
+                                    >
                                         {etiquetaEstado(oferta.estado_candidatura)}
                                     </span>
                                 )}
-                                {editable && oferta.notas && (
-                                    <StickyNote
-                                        className="w-3.5 h-3.5 text-warn-ink shrink-0"
-                                        strokeWidth={1.75}
-                                        aria-label="Tiene notas guardadas"
-                                    />
-                                )}
                             </div>
 
-                            {/* Segunda línea exclusiva de móvil */}
-                            <div className="md:hidden mt-1 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-ink-secondary tabular-nums">
-                                <span className="font-medium text-ink-secondary truncate max-w-[160px]">
-                                    {oferta.empresa}
-                                </span>
+                            {/* Chips inline de stack en escritorio (escaneable sin expandir) */}
+                            {previewStack.length > 0 && (
+                                <div className="hidden md:flex items-center gap-1.5 flex-wrap">
+                                    {previewStack.map((item) => (
+                                        <span
+                                            key={item.nombre}
+                                            className={`inline-flex items-center gap-1 px-1.5 py-0.5 rounded-sm text-xs leading-none border ${
+                                                item.coincide
+                                                    ? 'bg-match-soft/75 text-match-ink border-match-border/80'
+                                                    : 'bg-surface-subtle text-ink-muted border-border'
+                                            }`}
+                                        >
+                                            {item.nombre}
+                                        </span>
+                                    ))}
+                                    {stackAMostrar.length > 3 && (
+                                        <span className="text-xs font-mono text-ink-muted">
+                                            +{stackAMostrar.length - 3}
+                                        </span>
+                                    )}
+                                </div>
+                            )}
+
+                            {/* Vista previa de tu feedback propio en vista privada */}
+                            {editable && tieneNotas && !expandido && (
+                                <p className="hidden md:flex items-center gap-1.5 text-xs text-feedback-ink truncate">
+                                    <PenLine className="w-3 h-3 shrink-0" strokeWidth={2} aria-hidden="true" />
+                                    <span className="truncate">{oferta.notas}</span>
+                                </p>
+                            )}
+
+                            {/* Segunda línea en móvil */}
+                            <div className="md:hidden flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-ink-secondary tabular-nums">
+                                <span className="font-medium truncate max-w-[140px]">{oferta.empresa}</span>
                                 <span className="text-border-strong" aria-hidden="true">·</span>
-                                <span className="truncate max-w-[160px]">{lugarYModalidad}</span>
+                                <span className="inline-flex items-center gap-1">
+                                    <span
+                                        className={`w-1.5 h-1.5 rounded-full ${puntoModalidad(oferta.modalidad)}`}
+                                        aria-hidden="true"
+                                    />
+                                    <span>{modalidadTexto}</span>
+                                </span>
                                 <span className="text-border-strong" aria-hidden="true">·</span>
                                 <span className="font-mono text-ink-muted">{fechaRelativa}</span>
                             </div>
@@ -180,17 +226,32 @@ export function OfferRow({ oferta, editable, onCambiarEstado, onGuardarNotas }: 
                     </div>
                 </button>
 
-                {/* Empresa (escritorio) */}
-                <div className="hidden md:block text-xs text-ink-secondary truncate" title={oferta.empresa}>
-                    {oferta.empresa}
+                {/* 3. Empresa con monograma sutil (escritorio) */}
+                <div className="hidden md:flex items-center gap-2 min-w-0" title={oferta.empresa}>
+                    <span
+                        aria-hidden="true"
+                        className={`w-6 h-6 rounded-sm border font-mono text-xs font-medium inline-flex items-center justify-center shrink-0 ${tonoEmpresa(oferta.empresa)}`}
+                    >
+                        {inicialEmpresa(oferta.empresa)}
+                    </span>
+                    <span className="text-xs text-ink-secondary truncate">{oferta.empresa}</span>
                 </div>
 
-                {/* Lugar y modalidad (escritorio) */}
-                <div className="hidden md:block text-xs text-ink-secondary truncate" title={lugarYModalidad}>
-                    {lugarYModalidad}
+                {/* 4. Lugar y modalidad con indicador de color (escritorio) */}
+                <div
+                    className="hidden md:flex items-center gap-1.5 text-xs text-ink-secondary min-w-0"
+                    title={`${oferta.ubicacion || ''} · ${modalidadTexto}`}
+                >
+                    <span
+                        className={`w-1.5 h-1.5 rounded-full shrink-0 ${puntoModalidad(oferta.modalidad)}`}
+                        aria-hidden="true"
+                    />
+                    <span className="truncate">
+                        {oferta.ubicacion ? `${oferta.ubicacion} · ${modalidadTexto}` : modalidadTexto}
+                    </span>
                 </div>
 
-                {/* Publicada relativa (escritorio) */}
+                {/* 5. Publicada relativa (escritorio) */}
                 <div
                     className="hidden md:block font-mono text-xs text-ink-muted tabular-nums text-right"
                     title={`Publicada el ${fechaExacta}`}
@@ -198,8 +259,24 @@ export function OfferRow({ oferta, editable, onCambiarEstado, onGuardarNotas }: 
                     {fechaRelativa}
                 </div>
 
-                {/* Enlace a la oferta */}
-                <div className="flex items-center justify-end">
+                {/* 6. Acciones: botón protagonista de Feedback en privada + abrir oferta */}
+                <div className="flex items-center justify-end gap-1.5">
+                    {editable && (
+                        <button
+                            type="button"
+                            onClick={abrirDirectoAFeedback}
+                            aria-label={`Escribir feedback para ${oferta.titulo_puesto}`}
+                            className={`inline-flex items-center gap-1 h-9 md:h-8 px-2.5 rounded-md border text-xs font-medium transition-colors ${
+                                tieneNotas
+                                    ? 'bg-feedback text-feedback-on-solid border-feedback hover:bg-feedback-hover'
+                                    : 'bg-feedback-bg text-feedback-ink border-feedback-border hover:border-feedback'
+                            }`}
+                        >
+                            <PenLine className="w-3.5 h-3.5" strokeWidth={1.75} aria-hidden="true" />
+                            <span className="hidden sm:inline">{tieneNotas ? 'Notas' : 'Feedback'}</span>
+                        </button>
+                    )}
+
                     {oferta.url_oferta && (
                         <a
                             href={oferta.url_oferta}
@@ -219,7 +296,7 @@ export function OfferRow({ oferta, editable, onCambiarEstado, onGuardarNotas }: 
             {expandido && (
                 <div
                     id={panelId}
-                    className="border-t border-border bg-surface-subtle px-4 py-3.5 md:pl-[88px] space-y-3"
+                    className="border-t border-border bg-surface-subtle/90 px-4 py-4 md:pl-[74px] space-y-3.5"
                 >
                     {stackAMostrar.length > 0 && (
                         <div className="space-y-1.5">
@@ -227,24 +304,21 @@ export function OfferRow({ oferta, editable, onCambiarEstado, onGuardarNotas }: 
                                 Stack detectado en la oferta
                             </p>
                             <div className="flex flex-wrap gap-1.5">
-                                {stackAMostrar.map((tech, idx) => {
-                                    const coincide = coincidentesNorm.has(tech.trim().toLowerCase());
-                                    return (
-                                        <span
-                                            key={`${tech}-${idx}`}
-                                            className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-sm border text-xs ${
-                                                coincide
-                                                    ? 'bg-accent-soft text-accent-ink border-accent-border font-medium'
-                                                    : 'bg-surface text-ink-secondary border-border'
-                                            }`}
-                                        >
-                                            {coincide && (
-                                                <Check className="w-3 h-3" strokeWidth={2} aria-hidden="true" />
-                                            )}
-                                            <span>{tech}</span>
-                                        </span>
-                                    );
-                                })}
+                                {stackAMostrar.map((item, idx) => (
+                                    <span
+                                        key={`${item.nombre}-${idx}`}
+                                        className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-sm border text-xs ${
+                                            item.coincide
+                                                ? 'bg-match-soft text-match-ink border-match-border font-medium'
+                                                : 'bg-surface text-ink-secondary border-border'
+                                        }`}
+                                    >
+                                        {item.coincide && (
+                                            <Check className="w-3 h-3" strokeWidth={2} aria-hidden="true" />
+                                        )}
+                                        <span>{item.nombre}</span>
+                                    </span>
+                                ))}
                             </div>
                         </div>
                     )}
@@ -281,7 +355,7 @@ export function OfferRow({ oferta, editable, onCambiarEstado, onGuardarNotas }: 
                         {(oferta.salario_min || oferta.salario_max) && (
                             <div>
                                 <dt className="inline text-ink-muted">Salario: </dt>
-                                <dd className="inline text-ink font-mono font-medium">
+                                <dd className="inline text-match-ink font-mono font-medium">
                                     {oferta.salario_min ? `${oferta.salario_min.toLocaleString('es-ES')} €` : ''}
                                     {oferta.salario_min && oferta.salario_max ? ' – ' : ''}
                                     {oferta.salario_max ? `${oferta.salario_max.toLocaleString('es-ES')} €` : ''}
@@ -291,92 +365,12 @@ export function OfferRow({ oferta, editable, onCambiarEstado, onGuardarNotas }: 
                     </dl>
 
                     {editable && (
-                        <div className="pt-2.5 border-t border-border space-y-3">
-                            {(oferta.brecha_principal || oferta.recomendacion) && (
-                                <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-                                    {oferta.brecha_principal && (
-                                        <div className="rounded-md border border-border bg-surface p-3 space-y-1">
-                                            <p className="text-xs font-medium text-ink">Brecha principal</p>
-                                            <p className="text-xs text-ink-secondary leading-relaxed">
-                                                {oferta.brecha_principal}
-                                            </p>
-                                        </div>
-                                    )}
-                                    {oferta.recomendacion && (
-                                        <div className="rounded-md border border-border bg-surface p-3 space-y-1">
-                                            <p className="text-xs font-medium text-ink">Recomendación</p>
-                                            <p className="text-xs text-ink-secondary leading-relaxed">
-                                                {oferta.recomendacion}
-                                            </p>
-                                        </div>
-                                    )}
-                                </div>
-                            )}
-
-                            <div className="grid grid-cols-1 md:grid-cols-[200px_minmax(0,1fr)] gap-3 items-start">
-                                <div className="space-y-1">
-                                    <label
-                                        htmlFor={`estado-${oferta.id}`}
-                                        className="block text-xs font-medium text-ink-secondary"
-                                    >
-                                        Estado de candidatura
-                                    </label>
-                                    <select
-                                        id={`estado-${oferta.id}`}
-                                        value={oferta.estado_candidatura ?? ''}
-                                        onChange={(e) => {
-                                            const nuevo =
-                                                e.target.value === ''
-                                                    ? null
-                                                    : (e.target.value as Offer['estado_candidatura']);
-                                            void onCambiarEstado(oferta.id, nuevo);
-                                        }}
-                                        className="w-full h-10 md:h-8 px-2.5 rounded-md border border-border-strong bg-surface text-xs text-ink"
-                                    >
-                                        <option value="">Sin postular</option>
-                                        <option value="enviada">Enviada</option>
-                                        <option value="respuesta">Respuesta</option>
-                                        <option value="entrevista">Entrevista</option>
-                                        <option value="oferta">Oferta</option>
-                                    </select>
-                                </div>
-
-                                <div className="space-y-1.5">
-                                    <div className="flex items-center justify-between">
-                                        <label
-                                            htmlFor={`notas-${oferta.id}`}
-                                            className="text-xs font-medium text-ink-secondary"
-                                        >
-                                            Notas privadas
-                                        </label>
-                                        {notaGuardada && (
-                                            <span className="text-xs text-accent-ink">Guardado</span>
-                                        )}
-                                    </div>
-                                    <textarea
-                                        id={`notas-${oferta.id}`}
-                                        value={textoNotas}
-                                        onChange={(e) => {
-                                            setTextoNotas(e.target.value);
-                                            setNotaGuardada(false);
-                                        }}
-                                        rows={2}
-                                        placeholder="Fecha de envío, contacto de selección, enlace a prueba técnica…"
-                                        className="w-full p-2.5 rounded-md border border-border-strong bg-surface text-xs text-ink placeholder:text-ink-muted resize-y"
-                                    />
-                                    <div className="flex justify-end">
-                                        <button
-                                            type="button"
-                                            disabled={guardandoNotas}
-                                            onClick={handleGuardarNota}
-                                            className="h-10 md:h-8 px-3 rounded-md bg-accent hover:bg-accent-hover text-accent-on-solid text-xs font-medium transition-colors disabled:opacity-50"
-                                        >
-                                            {guardandoNotas ? 'Guardando…' : 'Guardar nota'}
-                                        </button>
-                                    </div>
-                                </div>
-                            </div>
-                        </div>
+                        <FeedbackStudio
+                            oferta={oferta}
+                            enfocarEditor={enfocarFeedback}
+                            onCambiarEstado={onCambiarEstado}
+                            onGuardarNotas={onGuardarNotas}
+                        />
                     )}
                 </div>
             )}
