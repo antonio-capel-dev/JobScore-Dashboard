@@ -177,16 +177,54 @@
   transition: none !important;
 }
 
-/* Atmósfera superior estilo Linear / Raycast: luz sutil indigo + esmeralda */
+/* Atmósfera superior estilo Linear / Raycast: luz sutil indigo + esmeralda + malla arquitectónica */
 .ambient-header {
+  position: relative;
   background-color: var(--color-surface);
   background-image:
-    radial-gradient(ellipse 55% 190px at 14% -50px, rgba(99, 102, 241, 0.22), transparent 72%),
-    radial-gradient(ellipse 45% 160px at 84% -60px, rgba(16, 185, 129, 0.14), transparent 70%);
+    radial-gradient(ellipse 52% 220px at 12% -55px, rgba(99, 102, 241, 0.28), transparent 70%),
+    radial-gradient(ellipse 40% 180px at 42% -65px, rgba(56, 189, 248, 0.14), transparent 72%),
+    radial-gradient(ellipse 42% 170px at 86% -60px, rgba(16, 185, 129, 0.16), transparent 70%),
+    linear-gradient(rgba(148, 163, 184, 0.04) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(148, 163, 184, 0.04) 1px, transparent 1px);
+  background-size: 100% 100%, 100% 100%, 100% 100%, 28px 28px, 28px 28px;
 }
 
 :root[data-theme="light"] .ambient-header {
   background-image:
-    radial-gradient(ellipse 55% 170px at 14% -50px, rgba(79, 70, 229, 0.08), transparent 72%),
-    radial-gradient(ellipse 45% 150px at 84% -60px, rgba(5, 150, 105, 0.06), transparent 70%);
+    radial-gradient(ellipse 52% 200px at 12% -55px, rgba(79, 70, 229, 0.11), transparent 70%),
+    radial-gradient(ellipse 40% 160px at 42% -65px, rgba(2, 132, 199, 0.07), transparent 72%),
+    radial-gradient(ellipse 42% 160px at 86% -60px, rgba(5, 150, 105, 0.08), transparent 70%),
+    linear-gradient(rgba(15, 23, 42, 0.035) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(15, 23, 42, 0.035) 1px, transparent 1px);
+  background-size: 100% 100%, 100% 100%, 100% 100%, 28px 28px, 28px 28px;
+}
+
+.header-spectrum-bar {
+  height: 2px;
+  background: linear-gradient(90deg, var(--color-accent) 0%, var(--color-sky) 50%, var(--color-match) 100%);
+}
+
+.brand-monogram {
+  background: linear-gradient(135deg, rgba(99, 102, 241, 0.26) 0%, rgba(56, 189, 248, 0.16) 55%, rgba(16, 185, 129, 0.22) 100%);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.14);
+}
+
+:root[data-theme="light"] .brand-monogram {
+  background: linear-gradient(135deg, rgba(79, 70, 229, 0.14) 0%, rgba(2, 132, 199, 0.10) 55%, rgba(5, 150, 105, 0.14) 100%);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.8);
+}
+
+.brand-gradient-text {
+  background: linear-gradient(95deg, #a5b4fc 0%, #7dd3fc 52%, #34d399 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
+:root[data-theme="light"] .brand-gradient-text {
+  background: linear-gradient(95deg, #4338ca 0%, #0369a1 52%, #047857 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
 }

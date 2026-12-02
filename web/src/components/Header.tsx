@@ -9,6 +9,7 @@ import {
     List,
     LogIn,
     LogOut,
+    MessageSquarePlus,
     Moon,
     PenLine,
     RefreshCw,
@@ -25,6 +26,7 @@ const REPO_URL = 'https://github.com/antonio-capel-dev/JobScore-Dashboard';
 interface HeaderProps {
     tema: Tema;
     onAlternarTema: () => void;
+    onAbrirFeedback: () => void;
     resumen: ResumenCabecera;
     arrancandoServidor: boolean;
     puedeEditar: boolean;
@@ -51,6 +53,7 @@ interface HeaderProps {
 export function Header({
     tema,
     onAlternarTema,
+    onAbrirFeedback,
     resumen,
     arrancandoServidor,
     puedeEditar,
@@ -78,38 +81,46 @@ export function Header({
 
     return (
         <header className="ambient-header border-b border-border">
-            <div className="max-w-[1400px] mx-auto px-4 sm:px-6 py-4 space-y-3.5">
-                {/* Fila superior: marca + acciones */}
-                <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
-                    <div className="flex items-start gap-3 min-w-0">
+            {/* Línea de espectro superior (2px): indigo -> sky -> esmeralda */}
+            <div className="header-spectrum-bar w-full" aria-hidden="true" />
+
+            <div className="max-w-[1400px] mx-auto px-4 sm:px-6 py-4 space-y-4">
+                {/* Fila superior: identidad de marca elevada + barra de acciones */}
+                <div className="flex flex-col gap-3.5 lg:flex-row lg:items-start lg:justify-between">
+                    <div className="flex items-start gap-3.5 min-w-0">
                         <div
                             aria-hidden="true"
-                            className="w-9 h-9 rounded-md border border-accent-border bg-accent-soft text-accent-ink font-mono text-sm font-semibold flex items-center justify-center shrink-0 mt-0.5"
+                            className="brand-monogram w-11 h-11 rounded-lg border border-accent-border text-ink font-mono text-sm font-semibold flex items-center justify-center shrink-0 mt-0.5 tracking-tight"
                         >
                             AC
                         </div>
-                        <div className="space-y-0.5 min-w-0">
-                            <div className="flex items-center gap-2 flex-wrap">
-                                <h1 className="text-lg font-semibold tracking-tight text-ink">
+                        <div className="space-y-1 min-w-0">
+                            {/* Eyebrow en vivo estilo Stripe / Raycast */}
+                            <div className="inline-flex items-center gap-2 px-2 py-0.5 rounded-sm border border-border-strong/80 bg-surface-subtle/90 text-xs font-mono tabular-nums">
+                                <span
+                                    className={`w-1.5 h-1.5 rounded-full bg-match ${arrancandoServidor ? 'animate-pulse' : ''}`}
+                                    aria-hidden="true"
+                                />
+                                <span className="text-match-ink">
+                                    {arrancandoServidor
+                                        ? 'Despertando API…'
+                                        : resumen.ultimaActualizacion
+                                          ? `Actualizado ${resumen.ultimaActualizacion}`
+                                          : 'Pipeline en vivo'}
+                                </span>
+                                <span className="text-border-strong" aria-hidden="true">·</span>
+                                <span className="text-ink-muted">AI &amp; Data Engineer</span>
+                            </div>
+
+                            <div className="flex items-baseline gap-2.5 flex-wrap">
+                                <h1 className="text-xl sm:text-2xl font-semibold tracking-tight text-ink leading-tight">
                                     Antonio Capel
                                 </h1>
-                                <span className="font-mono text-xs px-1.5 py-0.5 rounded-sm border border-accent-border bg-accent-soft text-accent-ink">
-                                    JobScore · AI &amp; Data
-                                </span>
-                                <span className="hidden sm:inline-flex items-center gap-1.5 text-xs text-match-ink font-mono tabular-nums">
-                                    <span
-                                        className={`w-1.5 h-1.5 rounded-full bg-match ${arrancandoServidor ? 'animate-pulse' : ''}`}
-                                        aria-hidden="true"
-                                    />
-                                    <span>
-                                        {arrancandoServidor
-                                            ? 'Despertando API…'
-                                            : resumen.ultimaActualizacion
-                                              ? `Actualizado ${resumen.ultimaActualizacion}`
-                                              : 'En vivo'}
-                                    </span>
+                                <span className="brand-gradient-text font-mono text-sm sm:text-base font-semibold tracking-tight">
+                                    JobScore
                                 </span>
                             </div>
+
                             <p className="text-sm text-ink-secondary max-w-2xl leading-snug">
                                 Radar diario de ofertas de IA, datos y Python en España, filtradas por reglas y evaluadas con LLM sobre mi perfil junior.
                             </p>
@@ -118,7 +129,7 @@ export function Header({
 
                     <nav
                         aria-label="Acciones principales"
-                        className="flex flex-wrap items-center gap-x-2 gap-y-1.5 text-xs font-medium text-ink-secondary shrink-0"
+                        className="flex flex-wrap items-center gap-x-2 gap-y-2 text-xs font-medium text-ink-secondary shrink-0 lg:pt-1"
                     >
                         {puedeEditar && (
                             <>
@@ -187,6 +198,17 @@ export function Header({
                                 </button>
                             </>
                         )}
+
+                        {/* Botón destacado para reportar feedback (estilo Vercel + Linear) */}
+                        <button
+                            type="button"
+                            onClick={onAbrirFeedback}
+                            title="Reportar feedback (atajo: Shift + F)"
+                            className="inline-flex items-center gap-1.5 h-10 md:h-8 px-2.5 rounded-md border border-feedback-border bg-feedback-bg text-feedback-ink hover:border-feedback transition-colors"
+                        >
+                            <MessageSquarePlus className="w-3.5 h-3.5" strokeWidth={1.75} aria-hidden="true" />
+                            <span>Feedback</span>
+                        </button>
 
                         <a
                             href={REPO_URL}
@@ -266,7 +288,7 @@ export function Header({
                     </nav>
                 </div>
 
-                {/* Franja bento compacta (4 señales reales con psicología del color, oculta 2 en móvil para priorizar la tabla) */}
+                {/* Franja bento compacta (4 señales reales con psicología del color) */}
                 <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5 tabular-nums">
                     {/* 1. Volumen activo + enlace histórico */}
                     <div className="rounded-md border border-border bg-surface-subtle/90 px-3 py-2 flex items-center justify-between gap-2">
@@ -321,7 +343,7 @@ export function Header({
                         <Sparkles className="w-4 h-4 text-match-ink shrink-0" strokeWidth={1.75} aria-hidden="true" />
                     </button>
 
-                    {/* 3. Remoto (sky cyan · clicable · solo desde lg para mantener móvil ligero) */}
+                    {/* 3. Remoto (sky cyan · clicable) */}
                     <button
                         type="button"
                         onClick={onToggleFiltroRemoto}
@@ -346,7 +368,7 @@ export function Header({
                         <Globe className="w-4 h-4 text-sky-ink shrink-0" strokeWidth={1.75} aria-hidden="true" />
                     </button>
 
-                    {/* 4. Pública: Skill #1 (indigo) · Privada: Tu feedback & candidaturas (ámbar cálido) */}
+                    {/* 4. Pública: Skill #1 (indigo) · Privada: Tu seguimiento (ámbar cálido) */}
                     {puedeEditar ? (
                         <div className="hidden lg:flex rounded-md border border-feedback-border bg-feedback-bg px-3 py-2 items-center justify-between gap-2">
                             <div className="min-w-0">

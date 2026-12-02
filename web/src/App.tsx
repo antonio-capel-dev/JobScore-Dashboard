@@ -13,11 +13,13 @@ import { OffersTable } from './components/OffersTable';
 import { AnalyticsPanel } from './components/AnalyticsPanel';
 import { KanbanBoard } from './components/KanbanBoard';
 import { AuthModal } from './components/AuthModal';
+import { FeedbackLauncher } from './components/FeedbackDialog';
 import type { Offer } from './types/offer';
 
 function App() {
     const [session, setSession] = useState<Session | null>(null);
     const [mostrarLogin, setMostrarLogin] = useState(false);
+    const [mostrarFeedback, setMostrarFeedback] = useState(false);
     const [vistaActual, setVistaActual] = useState<'lista' | 'kanban'>('lista');
     const [subiendoCsv, setSubiendoCsv] = useState(false);
     const [mensajeSubida, setMensajeSubida] = useState<string | null>(null);
@@ -89,6 +91,7 @@ function App() {
             <Header
                 tema={tema}
                 onAlternarTema={alternarTema}
+                onAbrirFeedback={() => setMostrarFeedback(true)}
                 resumen={resumenCabecera}
                 arrancandoServidor={arrancandoServidor}
                 puedeEditar={puedeEditar}
@@ -134,31 +137,18 @@ function App() {
                 onRestablecer={filtros.restablecerFiltros}
             />
 
-            <main className="max-w-[1400px] mx-auto px-4 sm:px-6 py-4 space-y-4">
+            <main className="max-w-[1400px] mx-auto px-4 sm:px-6 py-4 pb-8 space-y-4">
                 {arrancandoServidor && (
-                    <div
-                        role="status"
-                        className="rounded-md border border-warn-border bg-warn-bg px-3.5 py-2.5 text-xs text-warn-ink flex items-center gap-2"
-                    >
+                    <div role="status" className="rounded-md border border-warn-border bg-warn-bg px-3.5 py-2.5 text-xs text-warn-ink flex items-center gap-2">
                         <Loader2 className="w-4 h-4 animate-spin shrink-0" strokeWidth={1.75} aria-hidden="true" />
-                        <span>
-                            Despertando la API en Render (plan gratuito): la primera carga puede tardar hasta un minuto.
-                        </span>
+                        <span>Despertando la API en Render (plan gratuito): la primera carga puede tardar hasta un minuto.</span>
                     </div>
                 )}
 
                 {mensajeSubida && (
-                    <div
-                        role="status"
-                        className="rounded-md border border-accent-border bg-accent-soft px-3.5 py-2.5 text-xs text-accent-ink flex items-center justify-between gap-3"
-                    >
+                    <div role="status" className="rounded-md border border-accent-border bg-accent-soft px-3.5 py-2.5 text-xs text-accent-ink flex items-center justify-between gap-3">
                         <span>{mensajeSubida}</span>
-                        <button
-                            type="button"
-                            onClick={() => setMensajeSubida(null)}
-                            aria-label="Cerrar aviso de subida"
-                            className="w-7 h-7 rounded-sm inline-flex items-center justify-center hover:bg-surface/60"
-                        >
+                        <button type="button" onClick={() => setMensajeSubida(null)} aria-label="Cerrar aviso de subida" className="w-7 h-7 rounded-sm inline-flex items-center justify-center hover:bg-surface/60">
                             <X className="w-3.5 h-3.5" strokeWidth={1.75} aria-hidden="true" />
                         </button>
                     </div>
@@ -190,6 +180,14 @@ function App() {
                 )}
             </main>
 
+            <FeedbackLauncher
+                abierto={mostrarFeedback}
+                onAbrir={() => setMostrarFeedback(true)}
+                onCerrar={() => setMostrarFeedback(false)}
+                tema={tema}
+                puedeEditar={puedeEditar}
+                totalVisible={filtros.ofertasFiltradas.length}
+            />
             {mostrarLogin && !session && <AuthModal onClose={() => setMostrarLogin(false)} />}
         </div>
     );
