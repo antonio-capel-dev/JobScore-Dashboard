@@ -6,7 +6,9 @@ vi.mock('../db/supabaseClient', () => ({ supabase: {} }));
 
 vi.mock('../db/offers.repository', () => ({
     existeOfertaPorUrl: vi.fn(),
+    obtenerOfertasExistentesClaves: vi.fn(),
     guardarOferta: vi.fn(),
+    obtenerPuestosRecientes: vi.fn(),
 }));
 
 vi.mock('./telegram.service', () => ({
@@ -19,16 +21,16 @@ vi.mock('./scoring.service', async (importOriginal) => {
 });
 
 import { obtenerRutaCsv, prioridadOferta, procesarOfertas } from './pipeline.service';
-import { existeOfertaPorUrl, guardarOferta } from '../db/offers.repository';
+import { existeOfertaPorUrl, guardarOferta, obtenerOfertasExistentesClaves, obtenerPuestosRecientes } from '../db/offers.repository';
 import { scoreOffer, LimiteProveedorError, type ScoringResult } from './scoring.service';
 import type { ParsedOffer } from './csvImport.service';
 
-const oferta = (titulo: string, url: string, stack: string[] = []): ParsedOffer => ({
+const oferta = (titulo: string, url: string, stack: string[] = [], empresa = 'Empresa'): ParsedOffer => ({
     fecha_scrape: '2026-11-20',
     fecha_publicacion: '2026-11-19',
     fuente: 'LinkedIn',
     encaja_perfil: null,
-    empresa: 'Empresa',
+    empresa,
     titulo_puesto: titulo,
     categoria: 'IA',
     ubicacion: 'Málaga',
@@ -89,6 +91,8 @@ describe('pipeline.service', () => {
             vi.clearAllMocks();
             process.env.SCORING_DELAY_MS = '0';
             vi.mocked(existeOfertaPorUrl).mockResolvedValue(false);
+            vi.mocked(obtenerOfertasExistentesClaves).mockResolvedValue([]);
+            vi.mocked(obtenerPuestosRecientes).mockResolvedValue([]);
         });
 
         afterEach(() => {
@@ -119,6 +123,31 @@ describe('pipeline.service', () => {
             expect(existeOfertaPorUrl).toHaveBeenCalledTimes(1);
             expect(resultado.omitidas).toBe(1);
             expect(resultado.errors).toBe(0);
+        });
+
+        it('deduplica por empresa + título normalizado dentro del mismo lote y contra lo ya guardado', async () => {
+            vi.mocked(obtenerOfertasExistentesClaves).mockResolvedValue([
+                {
+                    url_oferta: 'https://www.linkedin.com/jobs/view/guardada-1',
+                    empresa: 'Grupo Digital',
+                    titulo_puesto: 'Data Engineer (Python & Databricks) - Málaga | Híbrido - Málaga,Málaga,00000,ES',
+                    ubicacion: 'Málaga',
+                    fuente: 'LinkedIn',
+                },
+            ]);
+            vi.mocked(scoreOffer).mockResolvedValue(nota(80, 'Si'));
+
+            const resultado = await procesarOfertas([
+                // Duplicada contra BD con otra URL y sin sufijo
+                oferta('Data Engineer (Python & Databricks)', 'https://www.linkedin.com/jobs/view/nueva-1', [], 'Grupo Digital'),
+                // Nueva real + duplicada dentro del mismo lote con distinta URL
+                oferta('Junior AI Engineer', 'https://www.linkedin.com/jobs/view/nueva-2', [], 'DataLabs'),
+                oferta('Junior AI Engineer - Málaga | Híbrido - Málaga,Málaga,29000,ES', 'https://www.linkedin.com/jobs/view/nueva-3', [], 'DataLabs'),
+            ]);
+
+            expect(scoreOffer).toHaveBeenCalledTimes(1);
+            expect(resultado.omitidas).toBe(2);
+            expect(resultado.saved).toBe(1);
         });
 
         it('respeta el tope por ejecución, empieza por las más afines y deja el resto pendiente', async () => {
@@ -162,6 +191,30 @@ describe('pipeline.service', () => {
             expect(resultado.saved).toBe(1);
             expect(resultado.errors).toBe(0);
             expect(resultado.pendientes).toBe(2);
+        });
+
+        it('no puntúa la misma oferta republicada por un agregador con otra URL', async () => {
+            vi.mocked(obtenerPuestosRecientes).mockResolvedValue([
+                { titulo_puesto: 'Data Engineer - Big Query - EY GDS Spain - Hybrid', empresa: 'EY' },
+            ]);
+            vi.mocked(scoreOffer).mockResolvedValue(nota(80, 'Si'));
+            const republicada = { ...oferta('Data Engineer - Big Query - EY GDS Spain - Hybrid', 'otra-url'), empresa: 'Universia España' };
+
+            const resultado = await procesarOfertas([republicada, oferta('AI Engineer', 'u2')]);
+
+            expect(scoreOffer).toHaveBeenCalledTimes(1);
+            expect(resultado.duplicates).toBe(1);
+            expect(resultado.omitidas).toBe(1);
+        });
+
+        it('limita a 74 la nota de una oferta sin descripción antes de guardarla', async () => {
+            vi.mocked(scoreOffer).mockResolvedValue(nota(85, 'Si'));
+
+            await procesarOfertas([oferta('Data Engineer', 'u1')]);
+
+            const [, guardada] = vi.mocked(guardarOferta).mock.calls[0];
+            expect(guardada.score).toBe(74);
+            expect(guardada.veredicto).toBe('Quizas');
         });
 
         it('cuenta como error un fallo normal del modelo y sigue con la siguiente oferta', async () => {
