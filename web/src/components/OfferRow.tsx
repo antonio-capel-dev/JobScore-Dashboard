@@ -10,6 +10,7 @@ import {
     formatearFechaRelativa,
 } from '../utils/ofertasMetricas';
 import { ScoreRing } from './ScoreRing';
+import { formatearEstadoConAntiguedad } from '../utils/estadoCandidatura';
 import { FeedbackStudio } from './FeedbackStudio';
 import { KitCandidatura } from './KitCandidatura';
 
@@ -64,6 +65,8 @@ function badgeEstado(estado: Offer['estado_candidatura']): string {
             return 'bg-feedback-bg text-feedback-ink border-feedback-border';
         case 'oferta':
             return 'bg-match-soft text-match-ink border-match-border';
+        case 'descartada':
+            return 'bg-surface-subtle text-ink-muted border-border line-through';
         default:
             return 'bg-surface-subtle text-ink-secondary border-border';
     }
@@ -173,7 +176,7 @@ export function OfferRow({ oferta, editable, onCambiarEstado, onGuardarNotas }: 
                                     <span
                                         className={`text-xs font-medium px-1.5 rounded-sm border shrink-0 ${badgeEstado(oferta.estado_candidatura)}`}
                                     >
-                                        {etiquetaEstado(oferta.estado_candidatura)}
+                                        {formatearEstadoConAntiguedad(oferta.estado_candidatura, oferta.estado_actualizado_en) ?? etiquetaEstado(oferta.estado_candidatura)}
                                     </span>
                                 )}
                             </div>

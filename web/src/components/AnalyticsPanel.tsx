@@ -39,7 +39,7 @@ const COLORES_EMBUDO = [
 export function AnalyticsPanel({ ofertas, puedeEditar }: AnalyticsPanelProps) {
     const topTecnologias = useMemo(() => calcularTopTecnologias(ofertas, 10), [ofertas]);
     const porSemana = useMemo(() => calcularOfertasPorSemana(ofertas, 8), [ofertas]);
-    const ofertas60Mas = useMemo(() => ofertas.filter((o) => o.score >= 60).length, [ofertas]);
+    const ofertas60Mas = useMemo(() => ofertas.filter((o) => (o.score ?? -1) >= 60).length, [ofertas]);
     const totalSemanal = useMemo(
         () => porSemana.reduce((acc, item) => acc + item.cantidad, 0),
         [porSemana],

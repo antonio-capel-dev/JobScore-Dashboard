@@ -1,4 +1,4 @@
-import type { Offer } from "../types/offer";
+import type { EstadoCandidatura, Offer } from "../types/offer";
 
 const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:3000';
 
@@ -19,7 +19,17 @@ export async function fetchOffers(token?: string | null): Promise<Offer[]> {
     return respuesta.json();
 }
 
-export async function updateOfferStatus(token: string, id: number, estado?: Offer['estado_candidatura'], notas?: string | null) {
+export interface UpdateStatusResult {
+    mensaje: string;
+    estado_actualizado_en?: string | null;
+}
+
+export async function updateOfferStatus(
+    token: string,
+    id: number,
+    estado?: Offer['estado_candidatura'],
+    notas?: string | null,
+): Promise<UpdateStatusResult> {
     const body: Record<string, unknown> = {};
     if (estado !== undefined) body.estado_candidatura = estado;
     if (notas !== undefined) body.notas = notas;
@@ -29,6 +39,33 @@ export async function updateOfferStatus(token: string, id: number, estado?: Offe
         body: JSON.stringify(body),
     });
     await lanzarSiFalla(respuesta, 'No se pudo guardar el cambio');
+    return respuesta.json();
+}
+
+export interface CreateManualOfferPayload {
+    titulo_puesto: string;
+    empresa: string;
+    url_oferta: string;
+    ubicacion?: string;
+    modalidad?: string;
+    stack_tecnologico?: string[];
+    estado_candidatura?: EstadoCandidatura | null;
+    notas?: string | null;
+}
+
+export async function createManualOffer(
+    token: string,
+    payload: CreateManualOfferPayload,
+    puntuar = false,
+): Promise<Offer> {
+    const query = puntuar ? '?puntuar=true' : '';
+    const respuesta = await fetch(`${API_URL}/offers/manual${query}`, {
+        method: 'POST',
+        headers: cabeceras(token, { 'Content-Type': 'application/json' }),
+        body: JSON.stringify(payload),
+    });
+    await lanzarSiFalla(respuesta, 'No se pudo guardar la oferta manual');
+    return respuesta.json();
 }
 
 export interface UploadResult {

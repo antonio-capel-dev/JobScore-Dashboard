@@ -1,9 +1,20 @@
 interface ScoreRingProps {
-    score: number;
+    score: number | null;
     size?: number;
 }
 
 export function ScoreRing({ score, size = 42 }: ScoreRingProps) {
+    if (score === null) {
+        return (
+            <div
+                title="Sin puntuar"
+                style={{ width: size, height: size }}
+                className="inline-flex items-center justify-center rounded-lg bg-surface-subtle border border-border shrink-0 font-mono text-xs text-ink-muted"
+            >
+                —
+            </div>
+        );
+    }
     const clamped = Math.max(0, Math.min(100, Math.round(score)));
     const strokeWidth = 3;
     const radius = (size - strokeWidth) / 2;

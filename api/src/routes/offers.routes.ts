@@ -1,12 +1,14 @@
 import { Router } from "express";
-import { 
-    updateOfferStatus, 
-    getOffers, 
-    importOffers, 
+import {
+    updateOfferStatus,
+    getOffers,
+    importOffers,
     triggerPipeline,
     purgeLowScoreOffers,
     uploadOffersCsv,
-    getImport 
+    createManualOffer,
+    getImport,
+    createApplicationKit
 } from "../controllers/offers.controller";
 import { requireOwner } from "../middleware/auth";
 
@@ -19,8 +21,11 @@ router.get('/offers', getOffers);
 router.get('/offers/import-jobs/:jobId', requireOwner, getImport);
 router.post('/pipeline/run', requireOwner, triggerPipeline);
 router.post('/offers/upload', requireOwner, uploadOffersCsv);
+router.post('/offers/manual', requireOwner, createManualOffer);
 router.delete('/offers/purge', requireOwner, purgeLowScoreOffers);
 router.post('/offers/import/:fuente', requireOwner, importOffers);
 router.patch('/offers/:id/status', requireOwner, updateOfferStatus);
+// Kit de candidatura con IA: genera borradores, no guarda nada
+router.post('/offers/:id/kit', requireOwner, createApplicationKit);
 
 export default router;

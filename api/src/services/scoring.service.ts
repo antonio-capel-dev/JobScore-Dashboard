@@ -1,5 +1,6 @@
 import 'dotenv/config';
 import { ParsedOffer } from "./csvImport.service";
+import { PERFIL_CANDIDATO, formatearPerfilParaPrompt } from "./perfilCandidato";
 
 // Router de OpenRouter que elige entre los modelos gratuitos disponibles (la lista cambia a menudo).
 // Se puede fijar otro modelo con la variable OPENROUTER_MODEL.
@@ -21,7 +22,7 @@ export class LimiteProveedorError extends Error {
     }
 }
 
-export function extraerJson(content:string):string {
+export function extraerJson(content: string): string {
     const limpio = content.trim();
 
     if (limpio.startsWith('```')) {
@@ -47,36 +48,155 @@ export function extraerJson(content:string):string {
 }
 
 export interface ScoringResult {
-    score: number,
-    veredicto: 'Si' | 'Quizas' | 'No',
-    tecnologiasCoincidentes: string[],
-    brechaPrincipal: string,
-    recomendacion: string
+    score: number;
+    veredicto: 'Si' | 'Quizas' | 'No';
+    tecnologiasCoincidentes: string[];
+    brechaPrincipal: string;
+    recomendacion: string;
+}
+
+/**
+ * Extrae el mínimo de años de experiencia exigidos en un texto estructurado
+ * (campo experiencia_requerida o título). En rangos como "1-3 años" o
+ * "entre 1 y 3 años" devuelve el límite inferior (1), no el superior (3).
+ */
+function extraerAnosEnCampoEstructurado(texto: string): number | null {
+    const limpio = texto.trim().toLowerCase();
+    if (!limpio) return null;
+
+    // Rangos explícitos: "1-3 años", "entre 1 y 3 años", "de 2 a 4 years"
+    const rango = limpio.match(/(?:entre\s+|de\s+)?(\d{1,2})\s*(?:[-–]|y|a|to)\s*(\d{1,2})\s*(?:a[ñn]os|years?)\b/i);
+    if (rango) {
+        const min = Number(rango[1]);
+        if (Number.isInteger(min) && min >= 0 && min <= 20) return min;
+    }
+
+    // Cantidad directa: "3 años", "+3 años", "3+ years", "mínimo 2 años"
+    const directo = limpio.match(/(?:[+>]?\s*|m[ií]nimo\s+|al\s+menos\s+|at\s+least\s+)?(\d{1,2})\s*\+?\s*(?:a[ñn]os|years?)\b/i);
+    if (directo) {
+        const anos = Number(directo[1]);
+        if (Number.isInteger(anos) && anos >= 0 && anos <= 20) return anos;
+    }
+
+    return null;
+}
+
+/**
+ * Extrae años mínimos de experiencia de la descripción solo cuando aparece en un contexto
+ * claro de requisito de experiencia (evita falsos positivos como "15 años en el sector").
+ */
+function extraerAnosEnDescripcion(descripcion: string): number | null {
+    const texto = descripcion.trim();
+    if (!texto) return null;
+
+    const patrones: RegExp[] = [
+        // "1-3 años de experiencia", "3+ years of experience", "2 años de experiencia previa"
+        /(?:entre\s+|de\s+)?(\d{1,2})\s*(?:\+|(?:[-–]|y|a|to)\s*\d{1,2})?\s*(?:a[ñn]os|years?)\s+(?:de\s+experiencia|of\s+(?:relevant\s+|professional\s+|work\s+)?experience)\b/gi,
+        // "experiencia mínima de 3 años", "experiencia previa de 2-3 años", "minimum 3 years"
+        /(?:experiencia(?:\s+m[ií]nima|\s+previa|\s+demostrable|\s+requerida)?\s+(?:de\s+)?|m[ií]nimo\s+(?:de\s+)?|al\s+menos\s+|at\s+least\s+|minimum\s+(?:of\s+)?)(\d{1,2})\s*(?:\+|(?:[-–]|y|a|to)\s*\d{1,2})?\s*(?:a[ñn]os|years?)\b/gi,
+    ];
+
+    const encontrados: number[] = [];
+    for (const patron of patrones) {
+        for (const match of texto.matchAll(patron)) {
+            const anos = Number(match[1]);
+            if (Number.isInteger(anos) && anos >= 0 && anos <= 20) {
+                encontrados.push(anos);
+            }
+        }
+    }
+
+    if (encontrados.length === 0) return null;
+    // Si la oferta menciona varios requisitos (p. ej. 1 año en X y 3 años en Y), manda el más exigente
+    return Math.max(...encontrados);
+}
+
+/**
+ * Determina el requisito mínimo de años de experiencia de una oferta.
+ * Prioriza el campo estructurado `experiencia_requerida`, luego el título y por último la descripción.
+ */
+export function extraerAnosExperienciaMinimos(offer: Pick<ParsedOffer, 'experiencia_requerida' | 'titulo_puesto' | 'description'>): number | null {
+    if (offer.experiencia_requerida) {
+        const enCampo = extraerAnosEnCampoEstructurado(offer.experiencia_requerida);
+        if (enCampo !== null) return enCampo;
+    }
+
+    const enTitulo = extraerAnosEnCampoEstructurado(offer.titulo_puesto || '');
+    if (enTitulo !== null) return enTitulo;
+
+    if (offer.description) {
+        return extraerAnosEnDescripcion(offer.description);
+    }
+
+    return null;
+}
+
+export function veredictoDesdeScore(score: number): 'Si' | 'Quizas' | 'No' {
+    if (score >= 75) return 'Si';
+    if (score >= 45) return 'Quizas';
+    return 'No';
+}
+
+/**
+ * Aplica los límites duros en código sobre la respuesta del LLM:
+ * - 3 años o más de experiencia requerida: score máximo 44 y veredicto "No".
+ * - 2 años de experiencia requerida: score máximo 74 y veredicto máximo "Quizas".
+ * El LLM propone y el código acota.
+ */
+export function aplicarReglasDuras(
+    offer: Pick<ParsedOffer, 'experiencia_requerida' | 'titulo_puesto' | 'description'>,
+    result: ScoringResult,
+): ScoringResult {
+    const anos = extraerAnosExperienciaMinimos(offer);
+    let score = Math.max(0, Math.min(100, Math.round(result.score)));
+
+    if (anos !== null && anos >= 3) {
+        score = Math.min(score, 44);
+        return {
+            ...result,
+            score,
+            veredicto: 'No',
+        };
+    }
+
+    if (anos !== null && anos === 2) {
+        score = Math.min(score, 74);
+        return {
+            ...result,
+            score,
+            veredicto: veredictoDesdeScore(score),
+        };
+    }
+
+    return {
+        ...result,
+        score,
+        veredicto: veredictoDesdeScore(score),
+    };
 }
 
 export function construirPrompt(offer: ParsedOffer): string {
-    return `Eres un evaluador técnico experto en reclutamiento IT. Evalúas ofertas de empleo para Antonio Capel, perfil junior de IA aplicada y datos con base sólida de desarrollo web y visión de negocio.
+    return `Eres un evaluador técnico experto en reclutamiento IT. Evalúas ofertas de empleo para ${PERFIL_CANDIDATO.nombre}, ${PERFIL_CANDIDATO.resumen} (objetivo principal: Junior AI / Data Engineer).
 
-Perfil del candidato:
-- Puesto objetivo, en este orden: (1) Junior AI / Data Engineer con Python: pipelines de datos, SQL, APIs e integración de modelos en sistemas existentes. (2) Junior GenAI Developer: LLMs, RAG, bases vectoriales y agentes. (3) Full Stack o automatización, solo si tiene un componente directo de IA o de datos.
-- Python y datos: Python, pandas, SQL, PostgreSQL, Supabase, ETL, scikit-learn (en proyectos del curso, no en producción).
-- IA aplicada: LLMs por API (OpenRouter), scoring con LLM en producción en este mismo proyecto, agentes y automatización de flujos. RAG en desarrollo.
-- Web y APIs: Node.js, Express, TypeScript, React, APIs REST.
-- Testing y calidad: Vitest, Git, GitHub.
-- Idiomas: inglés C1, francés B2.
-- Formación: CFGS Desarrollo de Aplicaciones Web (Digitech, 2026); Curso de Especialización en Inteligencia Artificial y Big Data (Digitech, en curso hasta junio de 2027); Full Stack Open (Universidad de Helsinki).
-- Experiencia: prácticas de desarrollo Full Stack en MUMA Bat Company (4 meses, 2026); fundador y director de Movilecom, empresa de telecomunicaciones y seguridad (2018-2022).
-- Disponibilidad: remoto en España, o presencial/híbrido en Málaga y alrededores. Tiene clase de lunes a jueves por la tarde hasta junio de 2027.
+${formatearPerfilParaPrompt(PERFIL_CANDIDATO)}
 
 Reglas estrictas de evaluación:
-1. Seniority: si la oferta pide 3 años de experiencia o más, o seniority Senior/Lead/Architect, el score debe ser menor de 45 y el veredicto "No". Si pide 2 años, el score máximo es 74 ("Quizas") aunque todo lo demás encaje.
-2. Encaje principal: oferta Junior, Trainee o Prácticas con Python, datos (SQL, ETL, pipelines, BI) o IA (LLMs, RAG, agentes, automatización con IA) → score de 75 o más y veredicto "Si".
-3. Desarrollo web: oferta junior web (React, Node, TypeScript) con un componente directo de IA o de datos → score entre 60 y 80. Sin componente de IA ni de datos → score máximo 55.
-4. Stack descartado: Java, Angular, .NET, C#, PHP, WordPress o Salesforce sin Python, datos ni IA → score menor de 45 y veredicto "No".
-5. Fuera de alcance: Data Scientist puro (suele exigir grado cuantitativo), Big Data pesado como requisito indispensable (Hadoop, Spark con Scala) o SAP/ABAP/Cobol → score menor de 45.
-6. Horario: si la oferta exige presencia las tardes de lunes a jueves, escribe en "brechaPrincipal" solo "Horario de tarde incompatible" (no bajes el score solo por eso).
-7. No supongas experiencia que no está en el perfil: si la oferta pide algo que el candidato no tiene, esa es la brecha.
-8. "brechaPrincipal" y "recomendacion" se muestran en público: habla de la oferta y de las habilidades. No menciones clases, estudios en curso, horarios personales, ubicación ni disponibilidad del candidato, salvo la frase de la regla 6.
+1. No es una oferta de empleo: si el texto no corresponde a una vacante real (por ejemplo, el título es el nombre de una persona, un perfil personal o un post), devuelve score 0 y veredicto "No".
+2. Plan A (score 75 o más si es junior, 0-1 años): Junior AI Engineer, Junior Data Engineer, Python Developer con datos o APIs, GenAI Developer, puestos con LLM o RAG. Reserva 85 o más solo para encajes muy claros (junior + stack principal + zona válida).
+3. Plan cercano (score 60-74, veredicto "Quizas"): Data Analyst con SQL/Python, automatización con IA, y Full Stack solo si tiene componente directo de IA. Desarrollo web sin componente de IA → máximo 55.
+4. Experiencia y seniority:
+   - 0-1 años, junior, trainee o prácticas: encaja sin penalización.
+   - 2 años de experiencia: score máximo 74 ("Quizas"), aunque todo lo demás encaje.
+   - 3 años o más, o seniority Senior/Lead/Staff/Principal/Architect: score menor de 45 y veredicto "No".
+5. Zona: Málaga (capital, PTA y alrededores) en presencial o híbrido, o remoto en España. Si exige presencial o híbrido fuera de esa zona, score menor de 45 y veredicto "No".
+6. Descarte (score menor de 45 y veredicto "No"): Java/Spring, Angular, .NET/C#, SAP/ABAP/Cobol, WordPress, mantenimiento web, soporte técnico básico/helpdesk, Data Scientist puro (exige grado cuantitativo o investigación) y Big Data de infraestructura pesada (Hadoop, Spark con Scala como núcleo).
+7. Horario: si la oferta exige presencia las tardes de lunes a jueves, escribe en "brechaPrincipal" solo "Horario de tarde incompatible" (no bajes el score solo por eso).
+8. "brechaPrincipal" y "recomendacion" se muestran en público: habla de la oferta y de las habilidades. No menciones clases, estudios en curso, horarios personales, ubicación ni disponibilidad del candidato, salvo la frase de la regla 7. No supongas experiencia que no está en el perfil.
+
+Anclas de calibración (úsalas para no inflar notas):
+- Ejemplo A (Plan A junior): "Junior AI / Python Developer (FastAPI, SQL, LLMs/RAG, remoto España, 0-1 años)" → score ~82, veredicto "Si".
+- Ejemplo B (Plan cercano / 2 años): "Data Analyst con SQL y Python (Málaga híbrido, 2 años de experiencia)" → score ~66, veredicto "Quizas".
+- Ejemplo C (Descarte / no-oferta): "Desarrollador Java Spring (remoto, 1 año)" → score ~25, veredicto "No"; "Carlos García López" (nombre de persona / perfil, no es una vacante) → score 0, veredicto "No".
 
 OFERTA A EVALUAR:
 - Puesto: ${offer.titulo_puesto}
@@ -84,6 +204,7 @@ OFERTA A EVALUAR:
 - Tecnologías requeridas: ${offer.stack_tecnologico.join(', ')}
 - Experiencia requerida: ${offer.experiencia_requerida ?? 'No especificada'}
 - Modalidad: ${offer.modalidad}
+- Ubicación: ${offer.ubicacion}
 - Salario: ${offer.salario_min ?? 'N/A'} - ${offer.salario_max ?? 'N/A'}
 - Nivel de inglés requerido: ${offer.nivel_ingles}
 - Descripción completa:
@@ -99,7 +220,7 @@ Responde ÚNICAMENTE con un JSON con esta forma exacta, sin texto adicional ante
 }`;
 }
 
-export async function scoreOffer(offer: ParsedOffer): Promise<ScoringResult>  {
+export async function scoreOffer(offer: ParsedOffer): Promise<ScoringResult> {
     const prompt = construirPrompt(offer);
 
     const respuesta = await fetch('https://openrouter.ai/api/v1/chat/completions', {
@@ -110,7 +231,7 @@ export async function scoreOffer(offer: ParsedOffer): Promise<ScoringResult>  {
         },
         body: JSON.stringify({
             model: process.env.OPENROUTER_MODEL || MODELO_POR_DEFECTO,
-            messages: [{role: 'user', content: prompt}],
+            messages: [{ role: 'user', content: prompt }],
             // Los modelos gratuitos no cobran por token: margen de sobra para que un modelo que razona
             // no se quede sin espacio para el JSON (si lo agota todo, la respuesta llega vacía)
             max_tokens: maxTokensRespuesta(),
@@ -143,22 +264,13 @@ export async function scoreOffer(offer: ParsedOffer): Promise<ScoringResult>  {
     const rawScore = Number(parsed.score);
     const score = isNaN(rawScore) ? 0 : Math.max(0, Math.min(100, Math.round(rawScore)));
 
-    let veredicto: 'Si' | 'Quizas' | 'No';
-    const veredictoRaw = String(parsed.veredicto || '').toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
-
-    if (veredictoRaw.includes('si') || score >= 75) {
-        veredicto = 'Si';
-    } else if (veredictoRaw.includes('quiza') || (score >= 45 && score < 75)) {
-        veredicto = 'Quizas';
-    } else {
-        veredicto = 'No';
-    }
-
-    return {
+    const resultadoBase: ScoringResult = {
         score,
-        veredicto,
+        veredicto: veredictoDesdeScore(score),
         tecnologiasCoincidentes: Array.isArray(parsed.tecnologiasCoincidentes) ? parsed.tecnologiasCoincidentes : [],
-        brechaPrincipal: parsed.brechaPrincipal || '',
-        recomendacion: parsed.recomendacion || ''
+        brechaPrincipal: typeof parsed.brechaPrincipal === 'string' ? parsed.brechaPrincipal : '',
+        recomendacion: typeof parsed.recomendacion === 'string' ? parsed.recomendacion : '',
     };
+
+    return aplicarReglasDuras(offer, resultadoBase);
 }
