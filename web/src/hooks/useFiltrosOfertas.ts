@@ -5,7 +5,7 @@ import { estaEnVentanaPublica, puntuadaConPerfilAnterior } from '../utils/vistaP
 export type ModalidadFiltro = 'todas' | 'remoto' | 'hibrido' | 'presencial';
 export type ScoreFiltro = 0 | 60 | 75;
 export type OrdenOfertas = 'score' | 'recientes' | 'antiguas';
-export type EstadoFiltro = 'todos' | 'sin_postular' | 'enviada' | 'respuesta' | 'entrevista' | 'oferta';
+export type EstadoFiltro = 'todos' | 'sin_postular' | 'enviada' | 'respuesta' | 'entrevista' | 'oferta' | 'descartada';
 
 export function useFiltrosOfertas(todasLasOfertas: Offer[], puedeEditar: boolean) {
     const [verHistorico, setVerHistorico] = useState(false);
@@ -48,7 +48,8 @@ export function useFiltrosOfertas(todasLasOfertas: Offer[], puedeEditar: boolean
                 fuenteSeleccionada === 'todas' ||
                 (oferta.fuente || '').toLowerCase() === fuenteSeleccionada.toLowerCase();
 
-            const matchScore = oferta.score >= scoreMinimo;
+            // Con mínimo 0 también se ven las ofertas manuales sin puntuar
+            const matchScore = scoreMinimo === 0 ? true : (oferta.score ?? -1) >= scoreMinimo;
 
             const matchEstado =
                 estadoEfectivo === 'todos'
@@ -72,7 +73,7 @@ export function useFiltrosOfertas(todasLasOfertas: Offer[], puedeEditar: boolean
                 const anteriorA = puntuadaConPerfilAnterior(a);
                 const anteriorB = puntuadaConPerfilAnterior(b);
                 if (anteriorA !== anteriorB) return anteriorA ? 1 : -1;
-                return b.score - a.score;
+                return (b.score ?? -1) - (a.score ?? -1);
             }
             if (ordenEfectivo === 'antiguas') {
                 return (

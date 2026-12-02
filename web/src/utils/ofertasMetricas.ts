@@ -56,6 +56,8 @@ export function etiquetaEstado(estado: Offer['estado_candidatura']): string {
             return 'Entrevista';
         case 'oferta':
             return 'Oferta';
+        case 'descartada':
+            return 'Descartada';
         default:
             return 'Sin postular';
     }
@@ -92,9 +94,9 @@ export function calcularResumenCabecera(ofertasActivas: Offer[], todasLasOfertas
         if (o.fuente && o.fuente.trim()) {
             fuentes.add(o.fuente.trim().toLowerCase());
         }
-        if (o.score >= 75) encajeAlto += 1;
+        if ((o.score ?? -1) >= 75) encajeAlto += 1;
         if ((o.modalidad || '').toLowerCase() === 'remoto') remotas += 1;
-        if (o.estado_candidatura) postuladas += 1;
+        if (o.estado_candidatura && o.estado_candidatura !== 'descartada') postuladas += 1;
         if (o.notas && o.notas.trim().length > 0) conFeedback += 1;
     }
 
@@ -123,7 +125,7 @@ export interface TecnologiaFrecuencia {
  * coinciden con el perfil (`tecnologias_coincidentes`).
  */
 export function calcularTopTecnologias(ofertas: Offer[], limite = 10): TecnologiaFrecuencia[] {
-    const elegibles = ofertas.filter((o) => o.score >= 60);
+    const elegibles = ofertas.filter((o) => (o.score ?? -1) >= 60);
 
     const dominadasNorm = new Set<string>();
     for (const o of elegibles) {

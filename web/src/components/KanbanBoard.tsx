@@ -2,6 +2,7 @@ import { ExternalLink, PenLine } from 'lucide-react';
 import type { Offer } from '../types/offer';
 import { etiquetaModalidad } from '../utils/ofertasMetricas';
 import { ScoreRing } from './ScoreRing';
+import { formatearEstadoConAntiguedad } from '../utils/estadoCandidatura';
 
 interface KanbanBoardProps {
     ofertas: Offer[];
@@ -25,11 +26,12 @@ const COLUMNAS: readonly ColumnaConfig[] = [
         filtro: (o) => o.estado_candidatura === 'respuesta' || o.estado_candidatura === 'entrevista',
     },
     { id: 'oferta', titulo: 'Oferta recibida', punto: 'bg-match', filtro: (o) => o.estado_candidatura === 'oferta' },
+    { id: 'descartada', titulo: 'Descartadas', punto: 'bg-ink-muted', filtro: (o) => o.estado_candidatura === 'descartada' },
 ];
 
 export function KanbanBoard({ ofertas, onCambiarEstado }: KanbanBoardProps) {
     return (
-        <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-3">
+        <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-5 gap-3">
             {COLUMNAS.map((col) => {
                 const items = ofertas.filter(col.filtro);
                 return (
@@ -70,6 +72,12 @@ export function KanbanBoard({ ofertas, onCambiarEstado }: KanbanBoardProps) {
                                             </div>
                                             <ScoreRing score={oferta.score} size={36} />
                                         </div>
+
+                                        {oferta.estado_candidatura && (
+                                            <p className="text-xs text-ink-muted tabular-nums">
+                                                {formatearEstadoConAntiguedad(oferta.estado_candidatura, oferta.estado_actualizado_en)}
+                                            </p>
+                                        )}
 
                                         {/* Tu feedback propio destacado en ámbar */}
                                         {oferta.notas && oferta.notas.trim() && (

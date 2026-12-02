@@ -173,6 +173,7 @@ export function FilterBar({
                         <option value="respuesta">Con respuesta</option>
                         <option value="entrevista">En entrevista</option>
                         <option value="oferta">Oferta</option>
+                        <option value="descartada">Descartada</option>
                     </select>
                 </div>
             )}

@@ -46,6 +46,11 @@ const FASES: ReadonlyArray<{
         etiqueta: 'Oferta',
         clasesActiva: 'bg-match-soft text-match-ink border-match-border',
     },
+    {
+        valor: 'descartada',
+        etiqueta: 'Descartada',
+        clasesActiva: 'bg-surface-subtle text-ink-muted border-border-strong',
+    },
 ];
 
 const ATAJOS_FEEDBACK = [

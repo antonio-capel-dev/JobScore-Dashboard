@@ -1,0 +1,285 @@
+import { describe, it, expect, vi, beforeEach } from 'vitest';
+import type { Request, Response } from 'express';
+
+vi.mock('../db/supabaseClient', () => ({ supabase: {} }));
+
+vi.mock('../db/offers.repository', () => ({
+    actualizarEstadoCandidatura: vi.fn(),
+    existeOfertaPorUrl: vi.fn(),
+    obtenerIdOfertaPorUrl: vi.fn(),
+    guardarOfertaManual: vi.fn(),
+    obtenerOfertas: vi.fn(),
+    purgarOfertasDescartadas: vi.fn(),
+}));
+
+vi.mock('../services/scoring.service', () => ({
+    scoreOffer: vi.fn(),
+}));
+
+vi.mock('../middleware/auth', () => ({
+    identificarSolicitante: vi.fn(),
+}));
+
+import {
+    createManualOffer,
+    getOffers,
+    updateOfferStatus,
+    validarOfertaManual,
+} from './offers.controller';
+import {
+    actualizarEstadoCandidatura,
+    existeOfertaPorUrl,
+    guardarOfertaManual,
+    obtenerIdOfertaPorUrl,
+    obtenerOfertas,
+} from '../db/offers.repository';
+import { scoreOffer } from '../services/scoring.service';
+import { identificarSolicitante } from '../middleware/auth';
+
+function mockRes() {
+    const res = {
+        statusCode: 200,
+        headers: {} as Record<string, string>,
+        body: undefined as unknown,
+        status(code: number) {
+            this.statusCode = code;
+            return this;
+        },
+        json(payload: unknown) {
+            this.body = payload;
+            return this;
+        },
+        setHeader(k: string, v: string) {
+            this.headers[k] = v;
+        },
+    };
+    return res;
+}
+
+describe('offers.controller', () => {
+    beforeEach(() => {
+        vi.clearAllMocks();
+    });
+
+    describe('updateOfferStatus', () => {
+        it('acepta el nuevo estado "descartada" y devuelve estado_actualizado_en', async () => {
+            vi.mocked(actualizarEstadoCandidatura).mockResolvedValue('2026-12-02T10:00:00.000Z');
+            const req = { params: { id: '15' }, body: { estado_candidatura: 'descartada' } } as unknown as Request;
+            const res = mockRes();
+
+            await updateOfferStatus(req, res as unknown as Response);
+
+            expect(res.statusCode).toBe(200);
+            expect(actualizarEstadoCandidatura).toHaveBeenCalledWith(15, 'descartada', undefined);
+            expect(res.body).toEqual({
+                mensaje: 'Oferta actualizada con éxito',
+                estado_actualizado_en: '2026-12-02T10:00:00.000Z',
+            });
+        });
+
+        it('rechaza un estado no válido con 400', async () => {
+            const req = { params: { id: '15' }, body: { estado_candidatura: 'rechazada_invalida' } } as unknown as Request;
+            const res = mockRes();
+
+            await updateOfferStatus(req, res as unknown as Response);
+
+            expect(res.statusCode).toBe(400);
+            expect(actualizarEstadoCandidatura).not.toHaveBeenCalled();
+        });
+
+        it('permite actualizar solo notas sin tocar el estado', async () => {
+            vi.mocked(actualizarEstadoCandidatura).mockResolvedValue(null);
+            const req = { params: { id: '15' }, body: { notas: 'Buen ambiente en el equipo' } } as unknown as Request;
+            const res = mockRes();
+
+            await updateOfferStatus(req, res as unknown as Response);
+
+            expect(res.statusCode).toBe(200);
+            expect(actualizarEstadoCandidatura).toHaveBeenCalledWith(15, undefined, 'Buen ambiente en el equipo');
+            expect(res.body).toEqual({ mensaje: 'Oferta actualizada con éxito' });
+        });
+    });
+
+    describe('validarOfertaManual', () => {
+        it('valida campos obligatorios y formato http(s) de url_oferta', () => {
+            expect(validarOfertaManual({}).ok).toBe(false);
+            expect(validarOfertaManual({ titulo_puesto: 'Dev', empresa: 'Acme' }).ok).toBe(false);
+            expect(
+                validarOfertaManual({
+                    titulo_puesto: 'Dev',
+                    empresa: 'Acme',
+                    url_oferta: 'ftp://ejemplo.com/1',
+                }).ok,
+            ).toBe(false);
+            expect(
+                validarOfertaManual({
+                    titulo_puesto: 'Dev',
+                    empresa: 'Acme',
+                    url_oferta: 'no-es-una-url',
+                }).ok,
+            ).toBe(false);
+            expect(
+                validarOfertaManual({
+                    titulo_puesto: 'Dev',
+                    empresa: 'Acme',
+                    url_oferta: 'https://ejemplo.com/1',
+                    estado_candidatura: 'inventado',
+                }).ok,
+            ).toBe(false);
+            expect(
+                validarOfertaManual({
+                    titulo_puesto: 'Dev',
+                    empresa: 'Acme',
+                    url_oferta: 'https://ejemplo.com/1',
+                    stack_tecnologico: 'Python',
+                }).ok,
+            ).toBe(false);
+        });
+
+        it('acepta un payload válido con estado descartada y limpia espacios', () => {
+            const res = validarOfertaManual({
+                titulo_puesto: '  Junior Data Engineer  ',
+                empresa: '  DataCo ',
+                url_oferta: 'https://dataco.es/jobs/42',
+                stack_tecnologico: [' Python ', 'SQL', ''],
+                estado_candidatura: 'descartada',
+                notas: '  Fuera de rango salarial  ',
+            });
+
+            expect(res.ok).toBe(true);
+            if (res.ok) {
+                expect(res.datos).toMatchObject({
+                    titulo_puesto: 'Junior Data Engineer',
+                    empresa: 'DataCo',
+                    url_oferta: 'https://dataco.es/jobs/42',
+                    stack_tecnologico: ['Python', 'SQL'],
+                    estado_candidatura: 'descartada',
+                    notas: 'Fuera de rango salarial',
+                });
+            }
+        });
+    });
+
+    describe('createManualOffer', () => {
+        const payloadValido = {
+            titulo_puesto: 'Junior AI Engineer',
+            empresa: 'GenAI Corp',
+            url_oferta: 'https://genaicorp.com/jobs/1',
+            ubicacion: 'Málaga',
+            modalidad: 'remoto',
+            stack_tecnologico: ['Python', 'FastAPI'],
+            estado_candidatura: 'enviada',
+            notas: 'Enviada por referral',
+        };
+
+        it('devuelve 400 si faltan campos obligatorios o la URL no es válida', async () => {
+            const req = { body: { titulo_puesto: 'Solo título' }, query: {} } as unknown as Request;
+            const res = mockRes();
+
+            await createManualOffer(req, res as unknown as Response);
+
+            expect(res.statusCode).toBe(400);
+            expect(existeOfertaPorUrl).not.toHaveBeenCalled();
+        });
+
+        it('devuelve 409 con el id existente si la URL ya está registrada', async () => {
+            vi.mocked(existeOfertaPorUrl).mockResolvedValue(true);
+            vi.mocked(obtenerIdOfertaPorUrl).mockResolvedValue(77);
+
+            const req = { body: payloadValido, query: {} } as unknown as Request;
+            const res = mockRes();
+
+            await createManualOffer(req, res as unknown as Response);
+
+            expect(res.statusCode).toBe(409);
+            expect(res.body).toEqual({
+                error: 'Ya existe una oferta registrada con esa URL',
+                id: 77,
+            });
+            expect(guardarOfertaManual).not.toHaveBeenCalled();
+            expect(scoreOffer).not.toHaveBeenCalled();
+        });
+
+        it('guarda la oferta manual SIN llamar a scoreOffer por defecto', async () => {
+            vi.mocked(existeOfertaPorUrl).mockResolvedValue(false);
+            vi.mocked(guardarOfertaManual).mockResolvedValue({ id: 201, fuente: 'manual', ...payloadValido });
+
+            const req = { body: payloadValido, query: {} } as unknown as Request;
+            const res = mockRes();
+
+            await createManualOffer(req, res as unknown as Response);
+
+            expect(res.statusCode).toBe(201);
+            expect(scoreOffer).not.toHaveBeenCalled();
+            expect(guardarOfertaManual).toHaveBeenCalledWith(expect.objectContaining({
+                titulo_puesto: 'Junior AI Engineer',
+                empresa: 'GenAI Corp',
+                url_oferta: 'https://genaicorp.com/jobs/1',
+            }), null);
+        });
+
+        it('llama a scoreOffer únicamente cuando ?puntuar=true', async () => {
+            vi.mocked(existeOfertaPorUrl).mockResolvedValue(false);
+            const resultadoScoring = {
+                score: 86,
+                veredicto: 'Si' as const,
+                tecnologiasCoincidentes: ['Python', 'FastAPI'],
+                brechaPrincipal: '',
+                recomendacion: 'Aplicar',
+            };
+            vi.mocked(scoreOffer).mockResolvedValue(resultadoScoring);
+            vi.mocked(guardarOfertaManual).mockResolvedValue({ id: 202, fuente: 'manual', score: 86 });
+
+            const req = { body: payloadValido, query: { puntuar: 'true' } } as unknown as Request;
+            const res = mockRes();
+
+            await createManualOffer(req, res as unknown as Response);
+
+            expect(res.statusCode).toBe(201);
+            expect(scoreOffer).toHaveBeenCalledTimes(1);
+            expect(guardarOfertaManual).toHaveBeenCalledWith(
+                expect.objectContaining({ titulo_puesto: 'Junior AI Engineer' }),
+                resultadoScoring,
+            );
+        });
+    });
+
+    describe('getOffers (visibilidad de estado_actualizado_en)', () => {
+        const filaBd = {
+            id: 1,
+            titulo_puesto: 'Junior Data Engineer',
+            empresa: 'DataCo',
+            score: 80,
+            estado_candidatura: 'enviada',
+            estado_actualizado_en: '2026-12-01T08:00:00.000Z',
+            notas: 'Privada',
+        };
+
+        it('devuelve estado_actualizado_en para el propietario', async () => {
+            vi.mocked(obtenerOfertas).mockResolvedValue([filaBd]);
+            vi.mocked(identificarSolicitante).mockResolvedValue('propietario');
+            const res = mockRes();
+
+            await getOffers({} as Request, res as unknown as Response);
+
+            expect(res.body).toEqual([filaBd]);
+        });
+
+        it('oculta estado_actualizado_en, estado_candidatura y notas en la vista pública', async () => {
+            vi.mocked(obtenerOfertas).mockResolvedValue([filaBd]);
+            vi.mocked(identificarSolicitante).mockResolvedValue('anonimo');
+            const res = mockRes();
+
+            await getOffers({} as Request, res as unknown as Response);
+
+            expect(res.body).toEqual([
+                {
+                    ...filaBd,
+                    estado_candidatura: null,
+                    estado_actualizado_en: null,
+                    notas: null,
+                },
+            ]);
+        });
+    });
+});

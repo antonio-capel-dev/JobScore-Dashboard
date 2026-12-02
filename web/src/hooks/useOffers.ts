@@ -1,7 +1,12 @@
 import { useEffect, useState, useCallback, useRef } from 'react';
 import type { Session } from '@supabase/supabase-js';
 import type { Offer } from '../types/offer';
-import { fetchOffers, updateOfferStatus } from '../api/offers';
+import {
+    createManualOffer,
+    fetchOffers,
+    updateOfferStatus,
+    type CreateManualOfferPayload,
+} from '../api/offers';
 
 export function useOffers(session: Session | null) {
     const [error, setError] = useState<string | null>(null);
@@ -30,7 +35,7 @@ export function useOffers(session: Session | null) {
         }
     }, []);
 
-    // Recarga al entrar o salir de la sesión: el propietario recibe además fases y notas
+    // Recarga al entrar o salir de la sesión: el propietario recibe además fases, fecha de estado y notas
     useEffect(() => {
         let cancelado = false;
         fetchOffers(tokenRef.current)
@@ -61,8 +66,15 @@ export function useOffers(session: Session | null) {
     }
 
     async function actualizarEstadoOferta(id: number, nuevoEstado: Offer['estado_candidatura']) {
-        await updateOfferStatus(exigirToken(), id, nuevoEstado);
-        setOffers(prev => prev.map(oferta => oferta.id === id ? { ...oferta, estado_candidatura: nuevoEstado } : oferta));
+        const res = await updateOfferStatus(exigirToken(), id, nuevoEstado);
+        const fechaEstado = res.estado_actualizado_en ?? new Date().toISOString();
+        setOffers(prev =>
+            prev.map(oferta =>
+                oferta.id === id
+                    ? { ...oferta, estado_candidatura: nuevoEstado, estado_actualizado_en: fechaEstado }
+                    : oferta,
+            ),
+        );
     }
 
     async function actualizarNotasOferta(id: number, notas: string) {
@@ -70,5 +82,19 @@ export function useOffers(session: Session | null) {
         setOffers(prev => prev.map(oferta => oferta.id === id ? { ...oferta, notas } : oferta));
     }
 
-    return { offers, cargando, error, recargarOfertas, actualizarEstadoOferta, actualizarNotasOferta };
+    async function crearOfertaManual(payload: CreateManualOfferPayload, puntuar = false): Promise<Offer> {
+        const nueva = await createManualOffer(exigirToken(), payload, puntuar);
+        setOffers(prev => [nueva, ...prev]);
+        return nueva;
+    }
+
+    return {
+        offers,
+        cargando,
+        error,
+        recargarOfertas,
+        actualizarEstadoOferta,
+        actualizarNotasOferta,
+        crearOfertaManual,
+    };
 }

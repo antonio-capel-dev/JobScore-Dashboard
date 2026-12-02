@@ -13,6 +13,7 @@ import { OffersTable } from './components/OffersTable';
 import { AnalyticsPanel } from './components/AnalyticsPanel';
 import { KanbanBoard } from './components/KanbanBoard';
 import { AuthModal } from './components/AuthModal';
+import { ManualOfferModal } from './components/ManualOfferModal';
 import { FeedbackLauncher } from './components/FeedbackDialog';
 import type { Offer } from './types/offer';
 
@@ -24,8 +25,16 @@ function App() {
     const [subiendoCsv, setSubiendoCsv] = useState(false);
     const [mensajeSubida, setMensajeSubida] = useState<string | null>(null);
 
-    const { offers: todasLasOfertas, cargando, error, recargarOfertas, actualizarEstadoOferta, actualizarNotasOferta } =
-        useOffers(session);
+    const [mostrarManual, setMostrarManual] = useState(false);
+    const {
+        offers: todasLasOfertas,
+        cargando,
+        error,
+        recargarOfertas,
+        actualizarEstadoOferta,
+        actualizarNotasOferta,
+        crearOfertaManual,
+    } = useOffers(session);
 
     const { tema, alternarTema } = useTheme();
     const puedeEditar = session !== null;
@@ -109,6 +118,7 @@ function App() {
                 onExportarCsv={() => exportarOfertasACsv(filtros.ofertasFiltradas, puedeEditar)}
                 subiendoCsv={subiendoCsv}
                 onSubirArchivo={handleSubirArchivo}
+                onAnadirOferta={() => setMostrarManual(true)}
                 cargando={cargando}
                 onRecargar={() => void recargarOfertas()}
                 onAbrirLogin={() => setMostrarLogin(true)}
@@ -189,6 +199,14 @@ function App() {
                 totalVisible={filtros.ofertasFiltradas.length}
             />
             {mostrarLogin && !session && <AuthModal onClose={() => setMostrarLogin(false)} />}
+            {mostrarManual && puedeEditar && (
+                <ManualOfferModal
+                    onClose={() => setMostrarManual(false)}
+                    onCrear={async (payload, puntuar) => {
+                        await crearOfertaManual(payload, puntuar);
+                    }}
+                />
+            )}
         </div>
     );
 }

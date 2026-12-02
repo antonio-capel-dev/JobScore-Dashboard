@@ -16,6 +16,7 @@ import {
     Sparkles,
     Sun,
     Upload,
+    Plus,
 } from 'lucide-react';
 import { DIAS_VENTANA_PUBLICA } from '../utils/vistaPublica';
 import type { ResumenCabecera } from '../utils/ofertasMetricas';
@@ -44,6 +45,7 @@ interface HeaderProps {
     onExportarCsv: () => void;
     subiendoCsv: boolean;
     onSubirArchivo: (e: React.ChangeEvent<HTMLInputElement>) => void;
+    onAnadirOferta: () => void;
     cargando: boolean;
     onRecargar: () => void;
     onAbrirLogin: () => void;
@@ -71,6 +73,7 @@ export function Header({
     onExportarCsv,
     subiendoCsv,
     onSubirArchivo,
+    onAnadirOferta,
     cargando,
     onRecargar,
     onAbrirLogin,
@@ -148,6 +151,16 @@ export function Header({
                                 >
                                     <Upload className="w-3.5 h-3.5" strokeWidth={1.75} aria-hidden="true" />
                                     <span>{subiendoCsv ? 'Procesando…' : 'Subir CSV'}</span>
+                                </button>
+
+                                <button
+                                    type="button"
+                                    onClick={onAnadirOferta}
+                                    title="Registrar una oferta encontrada fuera del radar"
+                                    className="inline-flex items-center gap-1.5 h-10 md:h-8 px-3 rounded-md border border-border bg-surface text-ink hover:border-accent-border hover:text-accent-ink transition-colors"
+                                >
+                                    <Plus className="w-3.5 h-3.5" strokeWidth={1.75} aria-hidden="true" />
+                                    <span>Añadir oferta</span>
                                 </button>
 
                                 <div

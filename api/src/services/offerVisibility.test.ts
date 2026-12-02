@@ -9,12 +9,14 @@ describe('offerVisibility', () => {
             titulo_puesto: 'Junior Data Engineer',
             score: 82,
             estado_candidatura: 'entrevista',
+            estado_actualizado_en: '2026-12-01T10:00:00.000Z',
             notas: 'Entrevista técnica el jueves con el Tech Lead',
         };
 
-        it('oculta la fase de la candidatura y las notas personales', () => {
+        it('oculta la fase de la candidatura, la fecha de cambio de estado y las notas personales', () => {
             const publica = vistaPublica(oferta);
             expect(publica.estado_candidatura).toBeNull();
+            expect(publica.estado_actualizado_en).toBeNull();
             expect(publica.notas).toBeNull();
         });
 
@@ -26,6 +28,7 @@ describe('offerVisibility', () => {
         it('no modifica el objeto original', () => {
             vistaPublica(oferta);
             expect(oferta.estado_candidatura).toBe('entrevista');
+            expect(oferta.estado_actualizado_en).toBe('2026-12-01T10:00:00.000Z');
             expect(oferta.notas).toBe('Entrevista técnica el jueves con el Tech Lead');
         });
     });
