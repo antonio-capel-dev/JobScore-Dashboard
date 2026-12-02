@@ -3,9 +3,11 @@ import path from "node:path";
 import { exec } from "node:child_process";
 import { promisify } from "node:util";
 import { ParsedOffer, parseOffersCsv, parseOffersCsvFromText } from "./csvImport.service";
+import { claveDeduplicacion, limpiarOferta } from "./offerCleaning.service";
 import { scoreOffer, ScoringResult, LimiteProveedorError } from "./scoring.service";
 import { sendOfferNotification } from "./telegram.service";
-import { existeOfertaPorUrl, guardarOferta } from "../db/offers.repository";
+import { existeOfertaPorUrl, guardarOferta, obtenerOfertasExistentesClaves, obtenerPuestosRecientes } from "../db/offers.repository";
+import { RegistroDePuestos, aplicarTopeSinDescripcion } from "./normalizacion.service";
 
 const execAsync = promisify(exec);
 
@@ -91,9 +93,10 @@ export async function ejecutarScraperPython(): Promise<{ success: boolean; outpu
         console.log("[Pipeline] Scraper terminado:\n", stdout);
         if (stderr) console.warn("[Pipeline] Advertencias del scraper:", stderr);
         return { success: true, output: stdout };
-    } catch (error: any) {
-        console.error("[Pipeline] Error ejecutando scraper de Python:", error.message);
-        return { success: false, output: error.message };
+    } catch (error) {
+        const message = error instanceof Error ? error.message : String(error);
+        console.error("[Pipeline] Error ejecutando scraper de Python:", message);
+        return { success: false, output: message };
     }
 }
 
@@ -108,22 +111,59 @@ export async function procesarOfertas(ofertas: ParsedOffer[]): Promise<ProcessSo
     // 20 peticiones por minuto como máximo: una cada 3 s, con margen
     const esperaMs = leerEntero('SCORING_DELAY_MS', 3500);
 
-    // 1. Fuera las que ya están en la base de datos (también las descartadas) y las URL repetidas dentro
-    //    del mismo CSV, sin gastar llamadas al modelo: la segunda copia fallaría contra la restricción UNIQUE
+    // Precarga en una sola consulta las URLs y claves (empresa + título normalizado) ya guardadas
+    const existentes = await obtenerOfertasExistentesClaves();
+    const urlsGuardadas = new Set<string>();
+    const clavesGuardadas = new Set<string>();
+    for (const item of existentes) {
+        if (item.url_oferta) urlsGuardadas.add(item.url_oferta);
+        const clave = claveDeduplicacion(item.empresa, item.titulo_puesto, item.ubicacion ?? '', item.fuente);
+        if (clave) clavesGuardadas.add(clave);
+    }
+
+    // Puestos recientes, para detectar la misma oferta publicada en otro portal (incluidos agregadores)
+    const puestosVistos = new RegistroDePuestos();
+    for (const puesto of await obtenerPuestosRecientes()) {
+        puestosVistos.anadir(puesto.titulo_puesto, puesto.empresa);
+    }
+    let duplicadasEntrePortales = 0;
+
+    // 1. Fuera las que ya están en la base de datos (por URL, por empresa+título o publicadas en otro portal)
+    //    y las repetidas dentro del mismo lote, sin gastar llamadas al modelo
     const nuevas: ParsedOffer[] = [];
     const urlsVistas = new Set<string>();
-    for (const offer of ofertas) {
-        if (urlsVistas.has(offer.url_oferta)) {
+    const clavesVistas = new Set<string>();
+
+    for (const rawOffer of ofertas) {
+        const offer = limpiarOferta(rawOffer);
+
+        if (urlsVistas.has(offer.url_oferta) || urlsGuardadas.has(offer.url_oferta)) {
             omitidas++;
             continue;
         }
-        urlsVistas.add(offer.url_oferta);
+
+        const clave = claveDeduplicacion(offer.empresa, offer.titulo_puesto, offer.ubicacion, offer.fuente);
+        if (clave && (clavesVistas.has(clave) || clavesGuardadas.has(clave))) {
+            omitidas++;
+            continue;
+        }
 
         if (await existeOfertaPorUrl(offer.url_oferta)) {
             omitidas++;
-        } else {
-            nuevas.push(offer);
+            continue;
         }
+
+        // La misma oferta publicada en otro portal con otra URL (mismo puesto y empresa, o agregador)
+        if (puestosVistos.contiene(offer.titulo_puesto, offer.empresa)) {
+            omitidas++;
+            duplicadasEntrePortales++;
+            continue;
+        }
+
+        urlsVistas.add(offer.url_oferta);
+        if (clave) clavesVistas.add(clave);
+        puestosVistos.anadir(offer.titulo_puesto, offer.empresa);
+        nuevas.push(offer);
     }
 
     // 2. Primero las que más se parecen al objetivo; el resto se queda para la siguiente ejecución
@@ -134,7 +174,8 @@ export async function procesarOfertas(ofertas: ParsedOffer[]): Promise<ProcessSo
     for (let i = 0; i < aPuntuar.length; i++) {
         const offer = aPuntuar[i];
         try {
-            const ofertaScored = await scoreOffer(offer);
+            // Sin descripción la nota no puede pasar de 74: el modelo solo ha visto el título
+            const ofertaScored = aplicarTopeSinDescripcion(offer, await scoreOffer(offer));
             resultados.push(ofertaScored);
 
             // Se guarda también la descartada para no volver a puntuarla mañana; la vista solo muestra score >= 45
@@ -145,7 +186,7 @@ export async function procesarOfertas(ofertas: ParsedOffer[]): Promise<ProcessSo
                 try {
                     await sendOfferNotification(offer, ofertaScored);
                 } catch (error) {
-                    console.error('Oferta guardada, pero falló la notificación de Telegram', error)
+                    console.error('Oferta guardada, pero falló la notificación de Telegram', error);
                 }
             } else {
                 descartadasPorScore++;
@@ -172,6 +213,7 @@ export async function procesarOfertas(ofertas: ParsedOffer[]): Promise<ProcessSo
         omitidas,
         resultados,
         saved: guardadas,
+        duplicates: duplicadasEntrePortales,
         discardedByScore: descartadasPorScore,
         errors: fallidas,
         pendientes
@@ -201,16 +243,16 @@ export async function ejecutarPipelineCompleto() {
     let resAdzuna: ProcessSourceResult | null = null;
     try {
         resAdzuna = await procesarFuente('adzuna');
-    } catch (e: any) {
-        console.error("[Pipeline] Error procesando Adzuna:", e.message);
+    } catch (e) {
+        console.error("[Pipeline] Error procesando Adzuna:", e instanceof Error ? e.message : String(e));
     }
 
     // 3. Procesar Tecnoempleo (OpenClaw)
     let resTecnoempleo: ProcessSourceResult | null = null;
     try {
         resTecnoempleo = await procesarFuente('tecnoempleo');
-    } catch (e: any) {
-        console.error("[Pipeline] Error procesando Tecnoempleo:", e.message);
+    } catch (e) {
+        console.error("[Pipeline] Error procesando Tecnoempleo:", e instanceof Error ? e.message : String(e));
     }
 
     console.log("[Pipeline] === Ciclo de ingesta finalizado ===");

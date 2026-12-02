@@ -1,4 +1,4 @@
--- Migración 0006: añadir estado 'descartada' y fecha del último cambio de estado
+-- Migración 0007: añadir estado 'descartada' y fecha del último cambio de estado
 --
 -- 1. Amplía el CHECK de estado_candidatura para permitir 'descartada'.
 -- 2. Añade estado_actualizado_en (TIMESTAMPTZ NULL) para registrar cuándo cambió

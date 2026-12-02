@@ -1,5 +1,16 @@
 import { describe, it, expect, vi, afterEach } from 'vitest';
-import { extraerJson, construirPrompt, scoreOffer, LimiteProveedorError, MODELO_POR_DEFECTO, MAX_TOKENS_POR_DEFECTO } from './scoring.service';
+import {
+    extraerJson,
+    construirPrompt,
+    scoreOffer,
+    LimiteProveedorError,
+    MODELO_POR_DEFECTO,
+    MAX_TOKENS_POR_DEFECTO,
+    extraerAnosExperienciaMinimos,
+    aplicarReglasDuras,
+    type ScoringResult,
+} from './scoring.service';
+import { VERSION_PERFIL } from './perfilCandidato';
 import type { ParsedOffer } from './csvImport.service';
 
 describe('scoring.service', () => {
@@ -24,6 +35,111 @@ describe('scoring.service', () => {
         it('debe sacar el JSON cuando el modelo añade texto antes o después', () => {
             const entrada = 'Aquí tienes la evaluación:\n{"score": 70, "veredicto": "Quizas"}\nEspero que sirva.';
             expect(extraerJson(entrada)).toBe('{"score": 70, "veredicto": "Quizas"}');
+        });
+    });
+
+    describe('extraerAnosExperienciaMinimos y aplicarReglasDuras', () => {
+        const ofertaBase: Pick<ParsedOffer, 'experiencia_requerida' | 'titulo_puesto' | 'description'> = {
+            titulo_puesto: 'Data Engineer',
+            experiencia_requerida: null,
+            description: '',
+        };
+
+        const resultadoAlto: ScoringResult = {
+            score: 88,
+            veredicto: 'Si',
+            tecnologiasCoincidentes: ['Python', 'SQL'],
+            brechaPrincipal: '',
+            recomendacion: 'Aplicar',
+        };
+
+        it('extrae años mínimos en formatos estructurados y respeta el límite inferior de los rangos', () => {
+            expect(extraerAnosExperienciaMinimos({ ...ofertaBase, experiencia_requerida: '3 años' })).toBe(3);
+            expect(extraerAnosExperienciaMinimos({ ...ofertaBase, experiencia_requerida: '+4 años' })).toBe(4);
+            expect(extraerAnosExperienciaMinimos({ ...ofertaBase, experiencia_requerida: '2+ years' })).toBe(2);
+            expect(extraerAnosExperienciaMinimos({ ...ofertaBase, experiencia_requerida: '2-4 años' })).toBe(2);
+            expect(extraerAnosExperienciaMinimos({ ...ofertaBase, experiencia_requerida: '1-3 años' })).toBe(1);
+            expect(extraerAnosExperienciaMinimos({ ...ofertaBase, experiencia_requerida: 'entre 1 y 3 años' })).toBe(1);
+            expect(extraerAnosExperienciaMinimos({ ...ofertaBase, experiencia_requerida: '0-1 años' })).toBe(0);
+            expect(extraerAnosExperienciaMinimos({ ...ofertaBase, experiencia_requerida: 'No indicado' })).toBeNull();
+        });
+
+        it('detecta requisitos de experiencia en la descripción sin falsos positivos sobre la antigüedad de la empresa', () => {
+            expect(
+                extraerAnosExperienciaMinimos({
+                    ...ofertaBase,
+                    description: 'Somos una consultora con 15 años en el sector tech buscando perfiles junior.',
+                }),
+            ).toBeNull();
+            expect(
+                extraerAnosExperienciaMinimos({
+                    ...ofertaBase,
+                    description: 'Requisitos: al menos 3 años de experiencia con Python y SQL.',
+                }),
+            ).toBe(3);
+            expect(
+                extraerAnosExperienciaMinimos({
+                    ...ofertaBase,
+                    description: 'Requirements: minimum 2 years of relevant experience building APIs.',
+                }),
+            ).toBe(2);
+            expect(
+                extraerAnosExperienciaMinimos({
+                    ...ofertaBase,
+                    description: 'Se requieren 1-3 años de experiencia en datos.',
+                }),
+            ).toBe(1);
+        });
+
+        it('limita a máximo 44 y veredicto "No" cuando se piden 3 años o más', () => {
+            const acotado = aplicarReglasDuras(
+                { ...ofertaBase, experiencia_requerida: '3+ años' },
+                resultadoAlto,
+            );
+            expect(acotado.score).toBe(44);
+            expect(acotado.veredicto).toBe('No');
+        });
+
+        it('conserva un score ya inferior a 44 cuando se piden 3 años o más', () => {
+            const acotado = aplicarReglasDuras(
+                { ...ofertaBase, experiencia_requerida: '5 años' },
+                { ...resultadoAlto, score: 25, veredicto: 'No' },
+            );
+            expect(acotado.score).toBe(25);
+            expect(acotado.veredicto).toBe('No');
+        });
+
+        it('limita a máximo 74 y veredicto "Quizas" cuando se piden 2 años', () => {
+            const acotado = aplicarReglasDuras(
+                { ...ofertaBase, experiencia_requerida: '2 años' },
+                resultadoAlto,
+            );
+            expect(acotado.score).toBe(74);
+            expect(acotado.veredicto).toBe('Quizas');
+        });
+
+        it('no recorta por debajo cuando la oferta pide 2 años y el modelo ya dio <= 74', () => {
+            const acotado = aplicarReglasDuras(
+                { ...ofertaBase, experiencia_requerida: '2 años' },
+                { ...resultadoAlto, score: 66, veredicto: 'Quizas' },
+            );
+            expect(acotado.score).toBe(66);
+            expect(acotado.veredicto).toBe('Quizas');
+        });
+
+        it('no aplica tope para 0-1 años ni para rangos que empiezan en 1 año', () => {
+            const junior = aplicarReglasDuras(
+                { ...ofertaBase, experiencia_requerida: '0-1 años' },
+                resultadoAlto,
+            );
+            const rango = aplicarReglasDuras(
+                { ...ofertaBase, experiencia_requerida: '1-3 años' },
+                resultadoAlto,
+            );
+            expect(junior.score).toBe(88);
+            expect(junior.veredicto).toBe('Si');
+            expect(rango.score).toBe(88);
+            expect(rango.veredicto).toBe('Si');
         });
     });
 
@@ -69,6 +185,18 @@ describe('scoring.service', () => {
             expect(MODELO_POR_DEFECTO).toBe('openrouter/free');
             expect(resultado.score).toBe(80);
             expect(resultado.veredicto).toBe('Si');
+        });
+
+        it('acota en código el score devuelto por el LLM cuando la oferta exige 2 o 3+ años', async () => {
+            vi.stubGlobal('fetch', vi.fn().mockResolvedValue(respuestaOk('{"score": 90, "veredicto": "Si"}')));
+
+            const dosAnos = await scoreOffer({ ...oferta, experiencia_requerida: '2 años' });
+            expect(dosAnos.score).toBe(74);
+            expect(dosAnos.veredicto).toBe('Quizas');
+
+            const tresAnos = await scoreOffer({ ...oferta, experiencia_requerida: '3+ años' });
+            expect(tresAnos.score).toBe(44);
+            expect(tresAnos.veredicto).toBe('No');
         });
 
         it('limita el razonamiento y deja margen de tokens para que el JSON no llegue vacío', async () => {
@@ -148,14 +276,19 @@ describe('scoring.service', () => {
             expect(prompt).toContain('Horario de tarde incompatible');
         });
 
-        it('debe incluir el perfil objetivo del candidato en el prompt', () => {
+        it('debe incluir la versión del perfil, competencias actualizadas y anclas de calibración', () => {
             const prompt = construirPrompt(mockOffer);
+            expect(prompt).toContain(VERSION_PERFIL);
             expect(prompt).toContain('Junior AI / Data Engineer');
             expect(prompt).toContain('Python');
-            expect(prompt).toContain('React');
-            expect(prompt).toContain('Node.js');
-            expect(prompt).toContain('TypeScript');
-            expect(prompt).toContain('PostgreSQL');
+            expect(prompt).toContain('FastAPI');
+            expect(prompt).toContain('SQLAlchemy');
+            expect(prompt).toContain('MongoDB');
+            expect(prompt).toContain('Docker');
+            expect(prompt).toContain('RAG');
+            expect(prompt).toContain('embeddings');
+            expect(prompt).toContain('Anclas de calibración');
+            expect(prompt).toContain('score 0');
         });
 
         it('debe incrustar los detalles específicos de la oferta a evaluar', () => {
@@ -164,6 +297,7 @@ describe('scoring.service', () => {
             expect(prompt).toContain('Junior Full-Stack Developer');
             expect(prompt).toContain('React, Node.js, TypeScript, PostgreSQL');
             expect(prompt).toContain('remoto');
+            expect(prompt).toContain('Madrid');
             expect(prompt).toContain('25000 - 30000');
             expect(prompt).toContain('B2');
         });

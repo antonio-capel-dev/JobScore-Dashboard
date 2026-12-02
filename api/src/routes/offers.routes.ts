@@ -8,6 +8,7 @@ import {
     uploadOffersCsv,
     createManualOffer,
     getImport,
+    createApplicationKit
 } from "../controllers/offers.controller";
 import { requireOwner } from "../middleware/auth";
 
@@ -24,5 +25,7 @@ router.post('/offers/manual', requireOwner, createManualOffer);
 router.delete('/offers/purge', requireOwner, purgeLowScoreOffers);
 router.post('/offers/import/:fuente', requireOwner, importOffers);
 router.patch('/offers/:id/status', requireOwner, updateOfferStatus);
+// Kit de candidatura con IA: genera borradores, no guarda nada
+router.post('/offers/:id/kit', requireOwner, createApplicationKit);
 
 export default router;

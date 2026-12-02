@@ -54,25 +54,25 @@ export function ManualOfferModal({ onClose, onCrear }: ManualOfferModalProps) {
 
     return (
         <div className="fixed inset-0 bg-gray-900/60 backdrop-blur-sm flex items-center justify-center p-4 z-50">
-            <div className="bg-white rounded-3xl shadow-2xl border border-gray-100 p-6 max-w-lg w-full space-y-4 relative max-h-[90vh] overflow-y-auto">
+            <div className="bg-surface rounded-3xl shadow-2xl border border-border p-6 max-w-lg w-full space-y-4 relative max-h-[90vh] overflow-y-auto">
                 <button
                     type="button"
                     onClick={onClose}
                     aria-label="Cerrar"
-                    className="absolute top-4 right-4 w-8 h-8 rounded-full text-gray-400 hover:bg-gray-100 hover:text-gray-700 font-bold text-sm"
+                    className="absolute top-4 right-4 w-8 h-8 rounded-full text-ink-muted hover:bg-surface-hover hover:text-ink-secondary font-bold text-sm"
                 >
                     ✕
                 </button>
 
                 <div className="space-y-1 pr-6">
-                    <h2 className="text-xl font-bold text-gray-900">Añadir oferta a mano</h2>
-                    <p className="text-xs text-gray-500">
+                    <h2 className="text-xl font-bold text-ink">Añadir oferta a mano</h2>
+                    <p className="text-xs text-ink-muted">
                         Guarda una vacante con fuente «manual» y fecha de hoy para seguirla en el tablero.
                     </p>
                 </div>
 
                 {errorMsg && (
-                    <div className="bg-rose-50 border border-rose-200 text-rose-700 text-xs p-3 rounded-xl">
+                    <div className="bg-feedback-bg border border-feedback-border text-feedback-ink text-xs p-3 rounded-xl">
                         {errorMsg}
                     </div>
                 )}
@@ -80,7 +80,7 @@ export function ManualOfferModal({ onClose, onCrear }: ManualOfferModalProps) {
                 <form onSubmit={handleSubmit} className="space-y-3">
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                         <div className="space-y-1">
-                            <label htmlFor="manual-titulo" className="text-xs font-semibold text-gray-600 uppercase">
+                            <label htmlFor="manual-titulo" className="text-xs font-semibold text-ink-secondary uppercase">
                                 Puesto *
                             </label>
                             <input
@@ -90,12 +90,12 @@ export function ManualOfferModal({ onClose, onCrear }: ManualOfferModalProps) {
                                 placeholder="Junior AI Engineer"
                                 value={tituloPuesto}
                                 onChange={(e) => setTituloPuesto(e.target.value)}
-                                className="w-full px-3 py-2 border border-gray-200 rounded-xl text-xs focus:outline-none focus:ring-2 focus:ring-blue-500"
+                                className="w-full px-3 py-2 border border-border rounded-xl text-xs focus:outline-none focus:ring-2 focus:ring-accent"
                             />
                         </div>
 
                         <div className="space-y-1">
-                            <label htmlFor="manual-empresa" className="text-xs font-semibold text-gray-600 uppercase">
+                            <label htmlFor="manual-empresa" className="text-xs font-semibold text-ink-secondary uppercase">
                                 Empresa *
                             </label>
                             <input
@@ -105,13 +105,13 @@ export function ManualOfferModal({ onClose, onCrear }: ManualOfferModalProps) {
                                 placeholder="Empresa S.L."
                                 value={empresa}
                                 onChange={(e) => setEmpresa(e.target.value)}
-                                className="w-full px-3 py-2 border border-gray-200 rounded-xl text-xs focus:outline-none focus:ring-2 focus:ring-blue-500"
+                                className="w-full px-3 py-2 border border-border rounded-xl text-xs focus:outline-none focus:ring-2 focus:ring-accent"
                             />
                         </div>
                     </div>
 
                     <div className="space-y-1">
-                        <label htmlFor="manual-url" className="text-xs font-semibold text-gray-600 uppercase">
+                        <label htmlFor="manual-url" className="text-xs font-semibold text-ink-secondary uppercase">
                             URL de la oferta *
                         </label>
                         <input
@@ -121,13 +121,13 @@ export function ManualOfferModal({ onClose, onCrear }: ManualOfferModalProps) {
                             placeholder="https://..."
                             value={urlOferta}
                             onChange={(e) => setUrlOferta(e.target.value)}
-                            className="w-full px-3 py-2 border border-gray-200 rounded-xl text-xs focus:outline-none focus:ring-2 focus:ring-blue-500"
+                            className="w-full px-3 py-2 border border-border rounded-xl text-xs focus:outline-none focus:ring-2 focus:ring-accent"
                         />
                     </div>
 
                     <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                         <div className="space-y-1">
-                            <label htmlFor="manual-ubicacion" className="text-xs font-semibold text-gray-600 uppercase">
+                            <label htmlFor="manual-ubicacion" className="text-xs font-semibold text-ink-secondary uppercase">
                                 Ubicación
                             </label>
                             <input
@@ -136,19 +136,19 @@ export function ManualOfferModal({ onClose, onCrear }: ManualOfferModalProps) {
                                 placeholder="Málaga / España"
                                 value={ubicacion}
                                 onChange={(e) => setUbicacion(e.target.value)}
-                                className="w-full px-3 py-2 border border-gray-200 rounded-xl text-xs focus:outline-none focus:ring-2 focus:ring-blue-500"
+                                className="w-full px-3 py-2 border border-border rounded-xl text-xs focus:outline-none focus:ring-2 focus:ring-accent"
                             />
                         </div>
 
                         <div className="space-y-1">
-                            <label htmlFor="manual-modalidad" className="text-xs font-semibold text-gray-600 uppercase">
+                            <label htmlFor="manual-modalidad" className="text-xs font-semibold text-ink-secondary uppercase">
                                 Modalidad
                             </label>
                             <select
                                 id="manual-modalidad"
                                 value={modalidad}
                                 onChange={(e) => setModalidad(e.target.value)}
-                                className="w-full px-3 py-2 border border-gray-200 rounded-xl text-xs bg-white focus:outline-none focus:ring-2 focus:ring-blue-500"
+                                className="w-full px-3 py-2 border border-border rounded-xl text-xs bg-surface focus:outline-none focus:ring-2 focus:ring-accent"
                             >
                                 <option value="remoto">Remoto</option>
                                 <option value="hibrido">Híbrido</option>
@@ -158,14 +158,14 @@ export function ManualOfferModal({ onClose, onCrear }: ManualOfferModalProps) {
                         </div>
 
                         <div className="space-y-1">
-                            <label htmlFor="manual-estado" className="text-xs font-semibold text-gray-600 uppercase">
+                            <label htmlFor="manual-estado" className="text-xs font-semibold text-ink-secondary uppercase">
                                 Fase inicial
                             </label>
                             <select
                                 id="manual-estado"
                                 value={estado}
                                 onChange={(e) => setEstado(e.target.value as '' | EstadoCandidatura)}
-                                className="w-full px-3 py-2 border border-gray-200 rounded-xl text-xs bg-white focus:outline-none focus:ring-2 focus:ring-blue-500"
+                                className="w-full px-3 py-2 border border-border rounded-xl text-xs bg-surface focus:outline-none focus:ring-2 focus:ring-accent"
                             >
                                 <option value="">Sin postular</option>
                                 <option value="enviada">Enviada</option>
@@ -178,7 +178,7 @@ export function ManualOfferModal({ onClose, onCrear }: ManualOfferModalProps) {
                     </div>
 
                     <div className="space-y-1">
-                        <label htmlFor="manual-stack" className="text-xs font-semibold text-gray-600 uppercase">
+                        <label htmlFor="manual-stack" className="text-xs font-semibold text-ink-secondary uppercase">
                             Stack tecnológico (separado por comas)
                         </label>
                         <input
@@ -187,12 +187,12 @@ export function ManualOfferModal({ onClose, onCrear }: ManualOfferModalProps) {
                             placeholder="Python, SQL, FastAPI, LLMs"
                             value={stackTexto}
                             onChange={(e) => setStackTexto(e.target.value)}
-                            className="w-full px-3 py-2 border border-gray-200 rounded-xl text-xs focus:outline-none focus:ring-2 focus:ring-blue-500"
+                            className="w-full px-3 py-2 border border-border rounded-xl text-xs focus:outline-none focus:ring-2 focus:ring-accent"
                         />
                     </div>
 
                     <div className="space-y-1">
-                        <label htmlFor="manual-notas" className="text-xs font-semibold text-gray-600 uppercase">
+                        <label htmlFor="manual-notas" className="text-xs font-semibold text-ink-secondary uppercase">
                             Notas
                         </label>
                         <textarea
@@ -201,16 +201,16 @@ export function ManualOfferModal({ onClose, onCrear }: ManualOfferModalProps) {
                             placeholder="Contacto, fecha de envío, detalles clave..."
                             value={notas}
                             onChange={(e) => setNotas(e.target.value)}
-                            className="w-full px-3 py-2 border border-gray-200 rounded-xl text-xs focus:outline-none focus:ring-2 focus:ring-blue-500 resize-none"
+                            className="w-full px-3 py-2 border border-border rounded-xl text-xs focus:outline-none focus:ring-2 focus:ring-accent resize-none"
                         />
                     </div>
 
-                    <label className="flex items-center gap-2 text-xs text-gray-600 cursor-pointer pt-1">
+                    <label className="flex items-center gap-2 text-xs text-ink-secondary cursor-pointer pt-1">
                         <input
                             type="checkbox"
                             checked={puntuar}
                             onChange={(e) => setPuntuar(e.target.checked)}
-                            className="rounded border-gray-300 text-blue-600 focus:ring-blue-500"
+                            className="rounded border-border text-accent-ink focus:ring-accent"
                         />
                         <span>Puntuar con IA al guardar (opcional, consume cupo de OpenRouter)</span>
                     </label>
@@ -219,14 +219,14 @@ export function ManualOfferModal({ onClose, onCrear }: ManualOfferModalProps) {
                         <button
                             type="button"
                             onClick={onClose}
-                            className="px-4 py-2 rounded-xl border border-gray-200 text-xs font-semibold text-gray-600 hover:bg-gray-50"
+                            className="px-4 py-2 rounded-xl border border-border text-xs font-semibold text-ink-secondary hover:bg-surface-hover"
                         >
                             Cancelar
                         </button>
                         <button
                             type="submit"
                             disabled={guardando}
-                            className="px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold transition-colors disabled:opacity-50"
+                            className="px-4 py-2 rounded-xl bg-accent hover:bg-accent-hover text-white text-xs font-bold transition-colors disabled:opacity-50"
                         >
                             {guardando ? 'Guardando...' : 'Guardar oferta'}
                         </button>
