@@ -78,6 +78,20 @@ describe('pipeline.service', () => {
             expect(prioridadOferta(datos)).toBeGreaterThan(prioridadOferta(web));
         });
 
+        it('prioriza puestos junior relevantes antes de gastar el cupo en perfiles senior', () => {
+            const junior = {
+                ...oferta('Data Engineer Junior', 'u1'),
+                description: 'Se valoran 3 años de experiencia.',
+            };
+            const senior = {
+                ...oferta('Data Engineer Python ETL', 'u2', ['Python', 'SQL', 'ETL']),
+                description: 'Se requieren 3 años de experiencia.',
+            };
+            const sinNivel = oferta('Data Engineer', 'u3');
+            expect(prioridadOferta(junior)).toBeGreaterThan(prioridadOferta(sinNivel));
+            expect(prioridadOferta(sinNivel)).toBeGreaterThan(prioridadOferta(senior));
+        });
+
         it('valora el doble lo que aparece en el título que lo que aparece en el stack', () => {
             const enTitulo = oferta('Python Developer', 'u1');
             const enStack = oferta('Developer', 'u2', ['Python']);

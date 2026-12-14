@@ -1,5 +1,4 @@
 import requests
-import pandas as pd
 from datetime import date
 import time
 import os
@@ -10,32 +9,33 @@ APP_KEY = os.getenv("ADZUNA_APP_KEY")
 
 
 
-# Búsquedas enfocadas a vacantes Junior / Entry-level alineadas con el CV de Antonio
+# 20 consultas, como antes. Reasignamos las de web genérica a datos e IA junior,
+# sin ampliar el presupuesto de páginas. El orden favorece el objetivo principal.
 BUSQUEDAS = {
-    "WEB": [
-        "junior developer",
-        "desarrollador junior",
-        "programador junior",
-        "junior frontend",
-        "junior full stack",
-        "junior react",
-        "junior javascript",
-        "junior typescript",
-        "desarrollador react",
-        "desarrollador php",
-        "programador php",
-        "desarrollador wordpress",
-        "trainee developer",
-        "practicas desarrollador",
-        "frontend trainee"
-    ],
     "IA": [
         "junior python",
         "junior data",
         "practicas IA",
         "junior machine learning",
-        "becario IA"
-    ]
+        "becario IA",
+        "python trainee",
+        "desarrollador python junior",
+        "data engineer junior",
+        "ingeniero datos junior",
+        "analista datos junior",
+        "data analyst trainee",
+        "practicas datos",
+        "becario datos",
+        "automatizacion junior",
+        "inteligencia artificial junior",
+        "beca machine learning",
+        "junior ETL",
+        "graduate data engineer",
+    ],
+    "WEB": [
+        "junior full stack IA",
+        "junior backend FastAPI",
+    ],
 }
 
 

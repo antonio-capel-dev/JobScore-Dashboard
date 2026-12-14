@@ -4,7 +4,7 @@ Pipeline ETL en Python que extrae ofertas de trabajo tech de España usando la A
 
 ## ¿Qué hace?
 
-1. **Extrae** ofertas de la API de Adzuna para 8 términos de búsqueda (IA y WEB)
+1. **Extrae** ofertas de la API de Adzuna para 20 términos, centrados en Python, datos, IA, automatización y perfiles junior
 2. **Transforma** los datos: limpia fechas, detecta modalidad, nivel de inglés y stack tecnológico con regex
 3. **Carga** los resultados en un CSV listo para analizar
 
@@ -45,6 +45,10 @@ ADZUNA_APP_KEY=tu_app_key
 python src/pipeline.py
 ```
 
+## Pruebas del scraper
+
+Desde `scraper/`, ejecuta `python -m unittest discover -s tests`. Las pruebas no llaman a Adzuna.
+
 ## Campos extraídos
 
 El scraper produce dos CSV con esquemas parcialmente distintos según la fuente. La tabla `offers` en Supabase (`api/db/migrations/0001_create_offers.sql`) los unifica en un único esquema; el import del API tiene que saber que cada fuente rellena los campos de forma diferente.
@@ -62,6 +66,7 @@ El scraper produce dos CSV con esquemas parcialmente distintos según la fuente.
 | modalidad | string, valores cerrados: `remoto` \| `hibrido` \| `presencial` \| `no especificado` | Detectada por regex sobre la descripción de la oferta. Nunca viene vacía: si no se detecta nada, vale `"no especificado"`. |
 | salario_min / salario_max | number, nullable | Rango salarial si Adzuna lo aporta; vacío si no hay dato. |
 | experiencia_requerida | siempre vacío en este CSV | Adzuna no expone este dato. La columna existe solo por compatibilidad con el esquema unificado. |
+| description | string, nullable | Texto original del anuncio: se conserva para el filtro de experiencia y la puntuación. |
 | stack_tecnologico | string, lista separada por comas | Detectado por regex sobre la descripción contra una lista cerrada de tecnologías. Vale `"no especificado"` si no encuentra ninguna. |
 | nivel_ingles | string, valores cerrados en minúscula: `b1` \| `b2` \| `c1` \| `c2` \| `nativo` \| `requerido` \| `no especificado` | Detectado por regex sobre la descripción de la oferta. |
 | url_oferta | string, URL | Enlace directo a la oferta. Único por fila (clave única en Supabase). |

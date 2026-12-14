@@ -4,7 +4,7 @@ import { exec } from "node:child_process";
 import { promisify } from "node:util";
 import { ParsedOffer, parseOffersCsv, parseOffersCsvFromText } from "./csvImport.service";
 import { claveDeduplicacion, limpiarOferta } from "./offerCleaning.service";
-import { scoreOffer, ScoringResult, LimiteProveedorError } from "./scoring.service";
+import { scoreOffer, ScoringResult, LimiteProveedorError, extraerAnosExperienciaMinimos } from "./scoring.service";
 import { sendOfferNotification } from "./telegram.service";
 import { existeOfertaPorUrl, guardarOferta, obtenerOfertasExistentesClaves, obtenerPuestosRecientes } from "../db/offers.repository";
 import { RegistroDePuestos, aplicarTopeSinDescripcion } from "./normalizacion.service";
@@ -34,7 +34,13 @@ const PALABRAS_PRIORITARIAS = /\b(python|data|datos|ia|ai|ml|llm|llms|rag|genai|
  */
 export function prioridadOferta(offer: ParsedOffer): number {
     const contar = (texto: string) => new Set((texto.match(PALABRAS_PRIORITARIAS) ?? []).map(p => p.toLowerCase())).size;
-    return contar(offer.titulo_puesto ?? '') * 2 + contar((offer.stack_tecnologico ?? []).join(' '));
+    const titulo = offer.titulo_puesto ?? '';
+    const base = contar(titulo) * 2 + contar((offer.stack_tecnologico ?? []).join(' '));
+    if (base === 0) return 0;
+    const anos = extraerAnosExperienciaMinimos(offer);
+    if ((anos !== null && anos >= 3) || /\b(?:senior|staff|principal|lead)\b/i.test(titulo)) return -1;
+    const junior = /\b(?:junior|jr|trainee|graduate|entry[- ]level|becari[oa]|pr[aá]cticas)\b/i.test(titulo);
+    return base + (junior || (anos !== null && anos <= 1) ? 4 : 0);
 }
 
 function leerEntero(nombre: string, porDefecto: number): number {
@@ -167,7 +173,10 @@ export async function procesarOfertas(ofertas: ParsedOffer[]): Promise<ProcessSo
     }
 
     // 2. Primero las que más se parecen al objetivo; el resto se queda para la siguiente ejecución
-    const ordenadas = [...nuevas].sort((a, b) => prioridadOferta(b) - prioridadOferta(a));
+    const ordenadas = nuevas
+        .map(offer => ({ offer, prioridad: prioridadOferta(offer) }))
+        .sort((a, b) => b.prioridad - a.prioridad)
+        .map(({ offer }) => offer);
     const aPuntuar = ordenadas.slice(0, maxLlamadas);
     let pendientes = ordenadas.length - aPuntuar.length;
 
