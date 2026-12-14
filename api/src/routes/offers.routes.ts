@@ -2,6 +2,7 @@ import { Router } from "express";
 import {
     updateOfferStatus,
     getOffers,
+    getDecisionInbox,
     importOffers,
     triggerPipeline,
     purgeLowScoreOffers,
@@ -10,12 +11,13 @@ import {
     getImport,
     createApplicationKit
 } from "../controllers/offers.controller";
-import { requireOwner } from "../middleware/auth";
+import { requireOwner, requireOwnerSession } from "../middleware/auth";
 
 const router = Router();
 
 // Lectura pública: cualquiera ve las ofertas; el controlador oculta fase y notas a quien no es el propietario
 router.get('/offers', getOffers);
+router.get('/offers/decision-inbox', requireOwnerSession, getDecisionInbox);
 
 // Escritura y operaciones internas: solo el propietario (token de Supabase o API key de ingesta)
 router.get('/offers/import-jobs/:jobId', requireOwner, getImport);

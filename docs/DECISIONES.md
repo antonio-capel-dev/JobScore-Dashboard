@@ -86,3 +86,20 @@ Registro de las decisiones tomadas en la refactorización del sistema de scoring
 - **Qué se hizo:** Se elevó la cabecera con línea de espectro superior de 2 px (`indigo → sky → esmeralda`), malla arquitectónica sutil, monograma `AC` con brillo interior, pill de estado en vivo y *wordmark* `JobScore` con degradado coherente con las gráficas. Además se añadió un canal global de reporte de feedback accesible desde la cabecera (`Feedback`), el pie de página y el atajo `Shift + F`, que captura automáticamente contexto técnico (vista, tema, ofertas visibles, viewport y URL) y genera un borrador pre-rellenado en GitHub Issues (con botón alternativo de copiar al portapapeles).
 - **Por qué:** Refuerza el primer impacto del portfolio frente a reclutadores (inspirado en Linear, Raycast y Vercel) y ofrece un punto visible y funcional para recoger feedback real sin introducir nuevas tablas en Supabase ni exponer un endpoint público susceptible de spam.
 - **Alternativa descartada:** Crear una tabla `feedback` y un endpoint `POST /feedback` sin autenticación. Se descartó para no alterar el esquema de producción (línea roja) y evitar vectores de spam sin captcha; GitHub Issues actúa como bandeja de triaje nativa del proyecto con autenticación incluida.
+
+## Bandeja privada de decisiones y captura duradera (diciembre de 2026)
+
+- El lote válido se escribe en `offer_inbox` antes de confirmar la subida por HTTP.
+  La clave es el identificador de InfoJobs/LinkedIn cuando existe o, si no, la URL.
+- El scoring sigue siendo por cupo, pero las ofertas pendientes y los errores
+  transitorios quedan guardados y se reintentan con la siguiente ingesta.
+  A igual prioridad técnica se procesa primero InfoJobs. No se repuntúan ofertas
+  ya guardadas tras un reinicio entre la escritura y la confirmación de la cola.
+- La bandeja clasifica Postular/Aclarar/Descartar sin usar el número del modelo.
+  No considera que «remoto», «junior» o una fecha reciente confirmen jornada,
+  experiencia o vigencia. No propone volver a postular si existe un estado.
+- Las descripciones se mantienen en el servidor; solo la sesión verificada de
+  propietario puede leer la decisión y su evidencia breve. El contrato de
+  `GET /offers` público no cambia. Aplica la migración `offer_inbox` antes del
+  despliegue de la API. Sincronizar la fuente de InfoJobs sigue siendo un proceso
+  aparte: la bandeja no crea nuevos scrapers ni cambia las alertas.

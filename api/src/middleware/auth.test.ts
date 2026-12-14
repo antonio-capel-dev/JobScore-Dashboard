@@ -7,7 +7,7 @@ vi.mock('../db/supabaseClient', () => ({
     supabase: { auth: { getUser: getUserMock } },
 }));
 
-import { apiKeyValida, identificarSolicitante, requireOwner } from './auth';
+import { apiKeyValida, identificarSolicitante, requireOwner, requireOwnerSession } from './auth';
 
 const API_KEY = 'clave-de-ingesta-de-prueba-1234567890';
 const EMAIL_PROPIETARIO = 'propietario@example.com';
@@ -100,6 +100,29 @@ describe('middleware de autenticación', () => {
             vi.stubEnv('OWNER_EMAILS', '');
             getUserMock.mockResolvedValue(usuarioConEmail(EMAIL_PROPIETARIO));
             expect(await identificarSolicitante(peticion({ Authorization: 'Bearer token-valido' }))).toBe('otro');
+        });
+    });
+
+    describe('requireOwnerSession', () => {
+        it('no permite leer decisiones con la clave de ingesta', async () => {
+            const next = vi.fn();
+            const res = respuesta();
+            await requireOwnerSession(peticion({ 'x-api-key': API_KEY }), res as unknown as Response, next);
+            expect(res.statusCode).toBe(401);
+            expect(next).not.toHaveBeenCalled();
+        });
+
+        it('solo permite la sesión del propietario', async () => {
+            const next = vi.fn();
+            const res = respuesta();
+            const req = peticion({ Authorization: 'Bearer token-valido' });
+            getUserMock.mockResolvedValueOnce(usuarioConEmail('visitante@example.com'));
+            await requireOwnerSession(req, res as unknown as Response, next);
+            expect(res.statusCode).toBe(403);
+            expect(next).not.toHaveBeenCalled();
+            getUserMock.mockResolvedValueOnce(usuarioConEmail(EMAIL_PROPIETARIO));
+            await requireOwnerSession(req, respuesta() as unknown as Response, next);
+            expect(next).toHaveBeenCalledOnce();
         });
     });
 

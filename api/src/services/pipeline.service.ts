@@ -7,6 +7,7 @@ import { claveDeduplicacion, claveUrlOferta, esFuenteInfoJobs, limpiarOferta } f
 import { scoreOffer, ScoringResult, LimiteProveedorError, extraerAnosExperienciaMinimos } from "./scoring.service";
 import { sendOfferNotification } from "./telegram.service";
 import { existeOfertaPorUrl, guardarOferta, obtenerOfertasExistentesClaves, obtenerPuestosRecientes } from "../db/offers.repository";
+import { guardarEnBandeja, marcarPuntuada, pendientesBandeja } from "../db/offerInbox.repository";
 import { RegistroDePuestos, aplicarTopeSinDescripcion } from "./normalizacion.service";
 
 const execAsync = promisify(exec);
@@ -24,6 +25,7 @@ export interface ProcessSourceResult {
     results?: ScoringResult[];
     // Ofertas nuevas que no se puntuaron en esta ejecución (cupo diario); se intentan en la siguiente
     pendientes?: number;
+    capturadas?: number;
 }
 
 const PALABRAS_PRIORITARIAS = /\b(python|data|datos|ia|ai|ml|llm|llms|rag|genai|machine learning|analyst|analista|bi|etl|automatizaci[oó]n|automation)\b/gi;
@@ -106,16 +108,17 @@ export async function ejecutarScraperPython(): Promise<{ success: boolean; outpu
     }
 }
 
-export async function procesarOfertas(ofertas: ParsedOffer[]): Promise<ProcessSourceResult> {
-    const resultados: ScoringResult[] = [];
+interface LoteCapturado {
+    total: number;
+    capturadas: number;
+    omitidas: number;
+    duplicates: number;
+    nuevas: Set<string>;
+}
+
+export async function capturarOfertas(ofertas: ParsedOffer[]): Promise<LoteCapturado> {
+    if (!ofertas.length) return { total: 0, capturadas: 0, omitidas: 0, duplicates: 0, nuevas: new Set() };
     let omitidas = 0;
-    let guardadas = 0;
-    let descartadasPorScore = 0;
-    let fallidas = 0;
-    // Los modelos gratuitos tienen cupo diario: se limita cuántas ofertas se puntúan por ejecución
-    const maxLlamadas = leerEntero('SCORING_MAX_POR_EJECUCION', 40);
-    // 20 peticiones por minuto como máximo: una cada 3 s, con margen
-    const esperaMs = leerEntero('SCORING_DELAY_MS', 3500);
 
     // Precarga en una sola consulta las URLs y claves (empresa + título normalizado) ya guardadas
     const existentes = await obtenerOfertasExistentesClaves();
@@ -173,23 +176,57 @@ export async function procesarOfertas(ofertas: ParsedOffer[]): Promise<ProcessSo
         nuevas.push(offer);
     }
 
-    // 2. Primero las que más se parecen al objetivo; el resto se queda para la siguiente ejecución
-    const ordenadas = nuevas
-        .map(offer => ({ offer, prioridad: prioridadOferta(offer) }))
-        .sort((a, b) => b.prioridad - a.prioridad || Number(esFuenteInfoJobs(b.offer)) - Number(esFuenteInfoJobs(a.offer)))
-        .map(({ offer }) => offer);
-    const aPuntuar = ordenadas.slice(0, maxLlamadas);
-    let pendientes = ordenadas.length - aPuntuar.length;
+    const filas = nuevas.map(offer => ({
+        clave: claveUrlOferta(offer.url_oferta),
+        oferta: { ...offer, description: offer.description?.slice(0, 20_000) },
+        prioridad: prioridadOferta(offer),
+        preferida: esFuenteInfoJobs(offer),
+    }));
+    const capturadas = await guardarEnBandeja(filas);
+    return {
+        total: ofertas.length,
+        capturadas,
+        omitidas: omitidas + filas.length - capturadas,
+        duplicates: duplicadasEntrePortales,
+        nuevas: new Set(filas.map(f => f.clave)),
+    };
+}
+
+let puntuacionEnCurso: Promise<unknown> = Promise.resolve();
+
+export function puntuarBandeja(lote: LoteCapturado): Promise<ProcessSourceResult> {
+    const tarea = puntuacionEnCurso.then(() => puntuarPendientes(lote));
+    puntuacionEnCurso = tarea.catch(() => undefined);
+    return tarea;
+}
+
+async function puntuarPendientes(lote: LoteCapturado): Promise<ProcessSourceResult> {
+    const resultados: ScoringResult[] = [];
+    let guardadas = 0;
+    let descartadasPorScore = 0;
+    let fallidas = 0;
+    const maxLlamadas = Math.min(100, Math.floor(leerEntero('SCORING_MAX_POR_EJECUCION', 40)));
+    const esperaMs = leerEntero('SCORING_DELAY_MS', 3500);
+    const { filas: aPuntuar, total } = await pendientesBandeja(maxLlamadas);
+    let pendientes = total;
 
     for (let i = 0; i < aPuntuar.length; i++) {
-        const offer = aPuntuar[i];
+        const entrada = aPuntuar[i];
+        const offer = entrada.oferta;
         try {
+            // Si el proceso anterior se reinició entre guardar y marcar, no vuelve a gastar cuota.
+            if (!lote.nuevas.has(entrada.clave) && await existeOfertaPorUrl(offer.url_oferta)) {
+                await marcarPuntuada(entrada.clave);
+                pendientes--;
+                continue;
+            }
             // Sin descripción la nota no puede pasar de 74: el modelo solo ha visto el título
             const ofertaScored = aplicarTopeSinDescripcion(offer, await scoreOffer(offer));
-            resultados.push(ofertaScored);
-
             // Se guarda también la descartada para no volver a puntuarla mañana; la vista solo muestra score >= 45
             await guardarOferta(offer, ofertaScored);
+            await marcarPuntuada(entrada.clave);
+            resultados.push(ofertaScored);
+            pendientes--;
 
             if (ofertaScored.score >= 45 && ofertaScored.veredicto !== 'No') {
                 guardadas++;
@@ -204,7 +241,6 @@ export async function procesarOfertas(ofertas: ParsedOffer[]): Promise<ProcessSo
             }
         } catch (error) {
             if (error instanceof LimiteProveedorError) {
-                pendientes += aPuntuar.length - i;
                 console.warn(`[Pipeline] Límite de OpenRouter alcanzado (${error.status}). Quedan ${pendientes} ofertas para la siguiente ejecución.`);
                 break;
             }
@@ -218,16 +254,21 @@ export async function procesarOfertas(ofertas: ParsedOffer[]): Promise<ProcessSo
     }
 
     return {
-        total: ofertas.length,
+        total: lote.total,
         puntuadas: resultados.length,
-        omitidas,
+        omitidas: lote.omitidas,
+        capturadas: lote.capturadas,
         resultados,
         saved: guardadas,
-        duplicates: duplicadasEntrePortales,
+        duplicates: lote.duplicates,
         discardedByScore: descartadasPorScore,
         errors: fallidas,
         pendientes
     };
+}
+
+export async function procesarOfertas(ofertas: ParsedOffer[]): Promise<ProcessSourceResult> {
+    return puntuarBandeja(await capturarOfertas(ofertas));
 }
 
 export async function procesarFuente(fuente: 'adzuna' | 'tecnoempleo', limit?: number): Promise<ProcessSourceResult> {
@@ -265,8 +306,11 @@ export async function ejecutarPipelineCompleto() {
         console.error("[Pipeline] Error procesando Tecnoempleo:", e instanceof Error ? e.message : String(e));
     }
 
+    // Si una fuente no entregó CSV, la cola de días anteriores sigue siendo procesable.
+    const reanudacion = !resAdzuna && !resTecnoempleo ? await procesarOfertas([]) : null;
     console.log("[Pipeline] === Ciclo de ingesta finalizado ===");
     return {
+        reanudacion,
         adzuna: resAdzuna,
         tecnoempleo: resTecnoempleo,
         timestamp: new Date().toISOString()
