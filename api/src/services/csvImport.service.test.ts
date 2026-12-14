@@ -241,6 +241,27 @@ describe('csvImport.service', () => {
     });
 
     describe('parseOffersCsvFromText (limpieza + prefiltro + deduplicación)', () => {
+        it('conserva una junior de InfoJobs con salario posiblemente mensual y experiencia deseable', () => {
+            const cabecera = 'fuente,empresa,titulo_puesto,categoria,ubicacion,modalidad,salario_min,experiencia_requerida,url_oferta,description';
+            const candidatos = parseOffersCsvFromText([
+                cabecera,
+                'InfoJobs,Empresa A,Técnico de IA Junior,IA,Málaga,presencial,1400,3 años valorable,https://www.infojobs.net/malaga/ia-junior/of-iaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa,Python y SQL para un puesto junior.',
+                'InfoJobs,Empresa B,Data Engineer,IA,Málaga,presencial,28000,,https://www.infojobs.net/malaga/data-engineer/of-ibbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb,Se requieren 3 años de experiencia.',
+            ].join('\n'));
+            expect(candidatos.map(o => o.empresa)).toEqual(['Empresa A']);
+        });
+
+        it('deduplica InfoJobs por ID aunque cambien el título y el enlace', () => {
+            const id = 'a'.repeat(32);
+            const cabecera = 'fuente,empresa,titulo_puesto,categoria,ubicacion,modalidad,url_oferta';
+            const ofertas = parseOffersCsvFromText([
+                cabecera,
+                `InfoJobs,Empresa,Técnico de IA Junior,IA,Málaga,hibrido,https://www.infojobs.net/malaga/tecnico-ia/of-i${id}?origin=A`,
+                `InfoJobs,Empresa,Desarrollador Python Junior,IA,Málaga,hibrido,https://infojobs.net/malaga/python-junior/of-i${id}?origin=B`,
+            ].join('\n'));
+            expect(ofertas).toHaveLength(1);
+        });
+
         it('limpia modalidad, título y empresa antes de filtrar y deduplica ofertas repetidas en la misma subida', () => {
             const csv = [
                 'fecha_scrape,fecha_publicacion,fuente,empresa,titulo_puesto,categoria,ubicacion,modalidad,salario_min,salario_max,experiencia_requerida,stack_tecnologico,nivel_ingles,url_oferta',

@@ -1,7 +1,8 @@
 import { parse } from 'csv-parse/sync';
 import fs from 'node:fs';
-import { deduplicarOfertas, limpiarOferta } from './offerCleaning.service';
+import { deduplicarOfertas, esFuenteInfoJobs, limpiarOferta } from './offerCleaning.service';
 import { modalidadDesdeTitulo, normalizarOferta } from './normalizacion.service';
+import { extraerAnosExperienciaMinimos } from './scoring.service';
 
 export interface ParsedOffer {
     fecha_scrape: string;
@@ -72,19 +73,16 @@ const PATRONES_SENIOR = [
     // Cargos de dirección en siglas: solo en mayúsculas, para no confundirlos con palabras normales
     /\b(CTO|CCO|CEO|CFO|COO)\b/,
     /\bteam lead\b/i,
-    /5\+?\s*años/i,
-    /\+5\s*años/i,
-    /4\+?\s*años/i,
-    /\+4\s*años/i,
-    // 3 años o más también descarta. Un rango como "1-3 años" o "entre 1 y 3 años" no, porque el mínimo es menor
-    /(?<!(?:[\d\-–]|\by|\ba)\s?)\b3\s*\+?\s*(años|years)\b/i,
-    /\+\s*3\s*(años|years)\b/i,
-    /\b[4-9]\s*\+?\s*years\b/i
 ];
 
-export function esOfertaSenior(titulo: string, experiencia: string | null): boolean {
-    const texto = `${titulo} ${experiencia || ''}`.toLowerCase();
-    return PATRONES_SENIOR.some(patron => patron.test(texto));
+export function esOfertaSenior(titulo: string, experiencia: string | null, descripcion?: string): boolean {
+    if (PATRONES_SENIOR.some(patron => patron.test(titulo))) return true;
+    const anos = extraerAnosExperienciaMinimos({
+        titulo_puesto: titulo,
+        experiencia_requerida: experiencia,
+        description: descripcion,
+    });
+    return anos !== null && anos >= 3;
 }
 
 // Tecnologías y roles claramente fuera del stack objetivo — descarte incondicional sin gastar LLM.
@@ -182,7 +180,7 @@ export function filterOffers(offers: ParsedOffer[]): ParsedOffer[] {
         }
 
         // 1. Descarte por Seniority: si es Senior/Lead/Architect/3+ años, descartar
-        if (esOfertaSenior(offer.titulo_puesto, offer.experiencia_requerida)) {
+        if (esOfertaSenior(offer.titulo_puesto, offer.experiencia_requerida, offer.description)) {
             continue;
         }
 
@@ -201,8 +199,9 @@ export function filterOffers(offers: ParsedOffer[]): ParsedOffer[] {
             }
         }
 
-        // 4. Filtro por Salario Mínimo: si se especifica salario y es inferior a 5.000€
-        if (offer.salario_min !== null && offer.salario_min < 5000) {
+        // InfoJobs puede dar importes mensuales y este CSV no trae la unidad.
+        // No descartar una vacante de esa fuente por un importe pequeño sin contexto.
+        if (!esFuenteInfoJobs(offer) && offer.salario_min !== null && offer.salario_min < 5000) {
             continue;
         }
 

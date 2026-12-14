@@ -1,5 +1,5 @@
 import 'dotenv/config';
-import { ParsedOffer } from "./csvImport.service";
+import type { ParsedOffer } from "./csvImport.service";
 import { PERFIL_CANDIDATO, formatearPerfilParaPrompt } from "./perfilCandidato";
 
 // Router de OpenRouter que elige entre los modelos gratuitos disponibles (la lista cambia a menudo).

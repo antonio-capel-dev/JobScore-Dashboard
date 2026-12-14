@@ -146,6 +146,34 @@ export function limpiarOferta(offer: ParsedOffer): ParsedOffer {
     };
 }
 
+/** Prioridad de origen sin depender de que el CSV rellene bien la etiqueta. */
+export function esFuenteInfoJobs(oferta: Pick<ParsedOffer, 'fuente' | 'url_oferta'>): boolean {
+    if (oferta.fuente?.trim().toLowerCase() === 'infojobs') return true;
+    try {
+        return /^(?:[a-z0-9-]+\.)*infojobs\.net$/i.test(new URL(oferta.url_oferta).hostname);
+    } catch {
+        return false;
+    }
+}
+
+/** Un mismo anuncio conserva el ID aunque cambie el título o los parámetros del enlace. */
+export function claveUrlOferta(enlace: string): string {
+    try {
+        const { hostname, pathname } = new URL(enlace);
+        if (/^(?:[a-z0-9-]+\.)*infojobs\.net$/i.test(hostname)) {
+            const id = pathname.match(/\/of-i([a-f0-9]{32})\/?$/i)?.[1];
+            if (id) return `infojobs:${id.toLowerCase()}`;
+        }
+        if (/^(?:[a-z0-9-]+\.)*linkedin\.com$/i.test(hostname)) {
+            const id = pathname.match(/\/jobs\/view\/(?:[^/]*-)?(\d+)\/?$/i)?.[1];
+            if (id) return `linkedin:${id}`;
+        }
+    } catch {
+        // Mantiene el comportamiento anterior para enlaces sin un ID verificable.
+    }
+    return enlace;
+}
+
 /**
  * Deduplica un lote de ofertas en memoria por URL y por clave empresa + título normalizado.
  * Conserva la primera aparición de cada oferta.
@@ -156,7 +184,8 @@ export function deduplicarOfertas(offers: ParsedOffer[]): ParsedOffer[] {
     const clavesVistas = new Set<string>();
 
     for (const offer of offers) {
-        if (offer.url_oferta && urlsVistas.has(offer.url_oferta)) {
+        const urlClave = claveUrlOferta(offer.url_oferta);
+        if (urlClave && urlsVistas.has(urlClave)) {
             continue;
         }
 
@@ -165,7 +194,7 @@ export function deduplicarOfertas(offers: ParsedOffer[]): ParsedOffer[] {
             continue;
         }
 
-        if (offer.url_oferta) urlsVistas.add(offer.url_oferta);
+        if (urlClave) urlsVistas.add(urlClave);
         if (clave) clavesVistas.add(clave);
         resultado.push(offer);
     }
