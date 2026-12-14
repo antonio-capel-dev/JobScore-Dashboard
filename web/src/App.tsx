@@ -12,6 +12,7 @@ import { FilterBar } from './components/FilterBar';
 import { OffersTable } from './components/OffersTable';
 import { AnalyticsPanel } from './components/AnalyticsPanel';
 import { KanbanBoard } from './components/KanbanBoard';
+import { DecisionInbox } from './components/DecisionInbox';
 import { AuthModal } from './components/AuthModal';
 import { ManualOfferModal } from './components/ManualOfferModal';
 import { FeedbackLauncher } from './components/FeedbackDialog';
@@ -22,6 +23,7 @@ function App() {
     const [mostrarLogin, setMostrarLogin] = useState(false);
     const [mostrarFeedback, setMostrarFeedback] = useState(false);
     const [vistaActual, setVistaActual] = useState<'lista' | 'kanban'>('lista');
+    const [revisionBandeja, setRevisionBandeja] = useState(0);
     const [subiendoCsv, setSubiendoCsv] = useState(false);
     const [mensajeSubida, setMensajeSubida] = useState<string | null>(null);
 
@@ -64,7 +66,8 @@ function App() {
             setSubiendoCsv(true);
             setMensajeSubida(null);
             const data = await uploadOffersCsv(session.access_token, await file.text());
-            setMensajeSubida(`${data.mensaje} Las ofertas irán apareciendo en unos segundos.`);
+            setMensajeSubida(`${data.mensaje} Las ofertas quedan disponibles en tu bandeja.`);
+            setRevisionBandeja(n => n + 1);
             const intervalo = window.setInterval(() => void recargarOfertas(), 10000);
             window.setTimeout(() => {
                 window.clearInterval(intervalo);
@@ -82,6 +85,7 @@ function App() {
     const cambiarEstado = async (id: number, nuevoEstado: Offer['estado_candidatura']) => {
         try {
             await actualizarEstadoOferta(id, nuevoEstado);
+            setRevisionBandeja(n => n + 1);
         } catch (err) {
             alert(err instanceof Error ? err.message : 'No se pudo guardar el cambio');
         }
@@ -164,6 +168,8 @@ function App() {
                     </div>
                 )}
 
+                {session && <DecisionInbox key={session.user.id} token={session.access_token} revision={revisionBandeja} />}
+
                 {vista === 'lista' ? (
                     <div className="grid grid-cols-1 xl:grid-cols-[minmax(0,1fr)_350px] gap-6 items-start">
                         <OffersTable
@@ -204,6 +210,7 @@ function App() {
                     onClose={() => setMostrarManual(false)}
                     onCrear={async (payload, puntuar) => {
                         await crearOfertaManual(payload, puntuar);
+                        setRevisionBandeja(n => n + 1);
                     }}
                 />
             )}

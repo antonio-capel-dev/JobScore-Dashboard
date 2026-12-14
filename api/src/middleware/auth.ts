@@ -39,8 +39,8 @@ function extraerBearer(cabecera: string | undefined): string | null {
  * - 'otro': token de Supabase válido de cualquier otro usuario.
  * - 'anonimo': sin credenciales, o con credenciales que no son válidas.
  */
-export async function identificarSolicitante(req: Request): Promise<Solicitante> {
-    if (apiKeyValida(req.get('x-api-key'))) {
+export async function identificarSolicitante(req: Request, permiteClave = true): Promise<Solicitante> {
+    if (permiteClave && apiKeyValida(req.get('x-api-key'))) {
         return 'propietario';
     }
 
@@ -76,4 +76,15 @@ export async function requireOwner(req: Request, res: Response, next: NextFuncti
         return res.status(403).json({ error: 'Esta cuenta no tiene permiso para modificar datos.' });
     }
     return res.status(401).json({ error: 'Inicia sesión como propietario para modificar datos.' });
+}
+
+// La bandeja privada requiere sesión; una clave usada por scrapers no permite leerla.
+export async function requireOwnerSession(req: Request, res: Response, next: NextFunction) {
+    try {
+        const solicitante = await identificarSolicitante(req, false);
+        if (solicitante === 'propietario') return next();
+        return res.status(solicitante === 'otro' ? 403 : 401).json({ error: 'Inicia sesión como propietario para ver la bandeja.' });
+    } catch {
+        return res.status(503).json({ error: 'No se pudo verificar la sesión.' });
+    }
 }

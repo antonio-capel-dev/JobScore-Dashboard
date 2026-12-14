@@ -2,6 +2,7 @@ export interface ImportJob {
     status: 'processing' | 'completed' | 'failed';
     total: number;
     saved: number;
+    captured?: number;
     duplicates: number;
     discarded: number;
     errors: number;

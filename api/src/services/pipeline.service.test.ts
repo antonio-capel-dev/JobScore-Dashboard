@@ -11,6 +11,12 @@ vi.mock('../db/offers.repository', () => ({
     obtenerPuestosRecientes: vi.fn(),
 }));
 
+vi.mock('../db/offerInbox.repository', () => ({
+    guardarEnBandeja: vi.fn(),
+    pendientesBandeja: vi.fn(),
+    marcarPuntuada: vi.fn(),
+}));
+
 vi.mock('./telegram.service', () => ({
     sendOfferNotification: vi.fn(),
 }));
@@ -20,6 +26,7 @@ vi.mock('./scoring.service', async (importOriginal) => {
     return { ...original, scoreOffer: vi.fn() };
 });
 
+import { guardarEnBandeja, pendientesBandeja, marcarPuntuada, type FilaBandeja } from '../db/offerInbox.repository';
 import { obtenerRutaCsv, prioridadOferta, procesarOfertas } from './pipeline.service';
 import { existeOfertaPorUrl, guardarOferta, obtenerOfertasExistentesClaves, obtenerPuestosRecientes } from '../db/offers.repository';
 import { scoreOffer, LimiteProveedorError, type ScoringResult } from './scoring.service';
@@ -107,6 +114,25 @@ describe('pipeline.service', () => {
             vi.mocked(existeOfertaPorUrl).mockResolvedValue(false);
             vi.mocked(obtenerOfertasExistentesClaves).mockResolvedValue([]);
             vi.mocked(obtenerPuestosRecientes).mockResolvedValue([]);
+            const persistida = new Map<string, FilaBandeja>();
+            vi.mocked(guardarEnBandeja).mockImplementation(async filas => {
+                let nuevas = 0;
+                for (const f of filas) {
+                    if (persistida.has(f.clave)) continue;
+                    persistida.set(f.clave, { ...f, puntuada_en: null });
+                    nuevas++;
+                }
+                return nuevas;
+            });
+            vi.mocked(pendientesBandeja).mockImplementation(async limite => {
+                const filas = [...persistida.values()].filter(f => f.puntuada_en === null)
+                    .sort((a, b) => b.prioridad - a.prioridad || Number(b.preferida) - Number(a.preferida));
+                return { filas: filas.slice(0, limite), total: filas.length };
+            });
+            vi.mocked(marcarPuntuada).mockImplementation(async clave => {
+                const f = persistida.get(clave);
+                if (f) f.puntuada_en = '2026-12-14T08:00:00Z';
+            });
         });
 
         it('puntúa InfoJobs antes si la relevancia empata y el cupo solo alcanza para una oferta', async () => {
@@ -230,6 +256,27 @@ describe('pipeline.service', () => {
             expect(resultado.pendientes).toBe(2);
         });
 
+        it('reanuda una oferta guardada por falta de cuota sin que vuelva a llegar su CSV', async () => {
+            process.env.SCORING_MAX_POR_EJECUCION = '0';
+            const original = oferta('Junior Data Engineer', 'https://x/101');
+            const captura = await procesarOfertas([original]);
+            expect(captura.capturadas).toBe(1);
+            expect(captura.pendientes).toBe(1);
+            expect(scoreOffer).not.toHaveBeenCalled();
+
+            process.env.SCORING_MAX_POR_EJECUCION = '1';
+            vi.mocked(scoreOffer).mockResolvedValue(nota(80, 'Si'));
+            const recuperada = await procesarOfertas([]);
+            expect(recuperada.pendientes).toBe(0);
+            expect(scoreOffer).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ url_oferta: original.url_oferta }));
+        });
+
+        it('no puntúa una captura cuyo guardado no se confirmó', async () => {
+            vi.mocked(guardarEnBandeja).mockRejectedValueOnce(new Error('base no disponible'));
+            await expect(procesarOfertas([oferta('Junior Python', 'u1')])).rejects.toThrow('base no disponible');
+            expect(scoreOffer).not.toHaveBeenCalled();
+        });
+
         it('no puntúa la misma oferta republicada por un agregador con otra URL', async () => {
             vi.mocked(obtenerPuestosRecientes).mockResolvedValue([
                 { titulo_puesto: 'Data Engineer - Big Query - EY GDS Spain - Hybrid', empresa: 'EY' },
@@ -264,7 +311,7 @@ describe('pipeline.service', () => {
             expect(scoreOffer).toHaveBeenCalledTimes(2);
             expect(resultado.errors).toBe(1);
             expect(resultado.saved).toBe(1);
-            expect(resultado.pendientes).toBe(0);
+            expect(resultado.pendientes).toBe(1);
         });
     });
 });

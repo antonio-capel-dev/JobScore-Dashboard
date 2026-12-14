@@ -120,3 +120,28 @@ export async function generarKitCandidatura(token: string, id: number, descripci
     await lanzarSiFalla(respuesta, 'No se pudo generar el kit');
     return respuesta.json();
 }
+
+export interface DecisionOferta {
+    clave: string;
+    puesto: string;
+    empresa: string;
+    fuente: string | null;
+    fecha: string | null;
+    url: string;
+    pendiente: boolean;
+    accion: 'postular' | 'aclarar' | 'descartar';
+    motivo: string;
+    evidencia: string | null;
+}
+
+export interface BandejaDecisiones {
+    prioritarias: DecisionOferta[];
+    descartes: DecisionOferta[];
+    pendientes: number;
+}
+
+export async function fetchDecisionInbox(token: string, signal?: AbortSignal): Promise<BandejaDecisiones> {
+    const respuesta = await fetch(`${API_URL}/offers/decision-inbox`, { headers: cabeceras(token), signal });
+    await lanzarSiFalla(respuesta, 'No se pudo cargar la bandeja');
+    return respuesta.json();
+}

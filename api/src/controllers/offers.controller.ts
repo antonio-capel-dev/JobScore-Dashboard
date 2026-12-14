@@ -12,7 +12,10 @@ import {
     type EstadoCandidatura,
     type ManualOfferInput,
 } from "../db/offers.repository";
-import { procesarFuente, ejecutarPipelineCompleto, procesarTextoCsv } from "../services/pipeline.service";
+import { procesarFuente, ejecutarPipelineCompleto, capturarOfertas, puntuarBandeja } from "../services/pipeline.service";
+import { leerEntradasDecision } from "../db/offerInbox.repository";
+import { construirBandeja } from "../services/decisionOferta.service";
+import { claveUrlOferta } from "../services/offerCleaning.service";
 import { parseOffersCsvFromText, type ParsedOffer } from "../services/csvImport.service";
 import { scoreOffer, type ScoringResult } from "../services/scoring.service";
 import { identificarSolicitante, type Solicitante } from "../middleware/auth";
@@ -129,8 +132,20 @@ export async function uploadOffersCsv(req: Request, res: Response) {
         return res.status(400).json({ error: "El contenido del archivo CSV es obligatorio" });
     }
 
-    // Parsear y filtrar es instantáneo — lo hacemos antes de responder para dar el conteo real
-    const ofertasFiltradas = parseOffersCsvFromText(csvText);
+    let ofertasFiltradas: ParsedOffer[];
+    try {
+        ofertasFiltradas = parseOffersCsvFromText(csvText);
+    } catch {
+        return res.status(400).json({ error: 'El CSV no se pudo leer.' });
+    }
+    let lote: Awaited<ReturnType<typeof capturarOfertas>>;
+    try {
+        // El 202 solo confirma un lote que ya se guardó, no una tarea en memoria.
+        lote = await capturarOfertas(ofertasFiltradas);
+    } catch (error) {
+        console.error('[Upload] No se pudo guardar la captura:', error);
+        return res.status(503).json({ error: 'No se confirmó la captura. Puedes volver a subir el CSV sin duplicar registros.' });
+    }
 
     const jobId = randomUUID();
 
@@ -141,21 +156,23 @@ export async function uploadOffersCsv(req: Request, res: Response) {
         duplicates: 0,
         discarded: 0,
         errors: 0,
-        message: 'Evaluando ofertas con IA.'
+        message: 'Captura guardada. Evaluando ofertas con IA.'
     });
 
     res.status(202).json({
         jobId,
-        mensaje: 'Archivo recibido. Evaluando ofertas con IA',
+        mensaje: 'Captura guardada. Evaluando ofertas con IA',
+        capturadas: lote.capturadas,
         total: ofertasFiltradas.length
     });
 
     // Procesar en background (la conexión HTTP ya se cerró)
-    procesarTextoCsv(csvText).then(resultado => {
+    puntuarBandeja(lote).then(resultado => {
         const job = importJobs.get(jobId);
         if (!job) return;
 
         job.saved = resultado.saved ?? 0;
+        job.captured = resultado.capturadas ?? 0;
         job.duplicates = resultado.omitidas;
         job.discarded = resultado.discardedByScore ?? 0;
         job.errors = resultado.errors ?? 0;
@@ -173,11 +190,32 @@ export async function uploadOffersCsv(req: Request, res: Response) {
 
         if (job) {
             job.status = 'failed';
-            job.message = ' La importación se interrumpió, no se pudo completar el proceso';
+            job.message = 'El envío está guardado. La puntuación podrá reanudarse en la siguiente ingesta.';
         }
 
         console.error('[Upload] Error en procesamiento background:', err);
     });
+}
+
+export async function getDecisionInbox(_req: Request, res: Response) {
+    try {
+        const { capturas, ofertas, pendientes } = await leerEntradasDecision();
+        const evidencia = new Map(capturas.map(f => [f.clave, f]));
+        const urls = new Set(ofertas.map(o => claveUrlOferta(o.url_oferta)));
+        const entradas = [
+            ...ofertas.map(o => {
+                const f = evidencia.get(claveUrlOferta(o.url_oferta));
+                return { ...o, description: f?.oferta.description };
+            }),
+            ...capturas.filter(f => !urls.has(f.clave)).map(f => ({
+                ...f.oferta, pendiente: f.puntuada_en === null,
+            })),
+        ];
+        return res.set('Cache-Control', 'private, no-store').json({ ...construirBandeja(entradas), pendientes });
+    } catch (error) {
+        console.error('[Bandeja] No se pudo cargar:', error);
+        return res.status(503).json({ error: 'No se pudo cargar la bandeja. Inténtalo de nuevo.' });
+    }
 }
 
 export async function createManualOffer(req: Request, res: Response) {
