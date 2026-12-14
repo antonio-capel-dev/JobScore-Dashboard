@@ -91,6 +91,30 @@ describe('scoring.service', () => {
             ).toBe(1);
         });
 
+        it.each([
+            ['Somos una consultora con 15 años de experiencia. Buscamos junior sin experiencia previa.', null, 88],
+            ['Se valoran 3 años de experiencia en Python.', null, 88],
+            ['Se valorará un mínimo de 3 años de experiencia con Python.', null, 88],
+            ['No se requieren 3 años de experiencia.', null, 88],
+            ['Preferred qualifications:\n3 years of experience with AWS.', null, 88],
+            ['Requisitos:\n• 2 años de experiencia con SQL.\nDeseables:\n• 4 años de experiencia en Spark.', 2, 74],
+            ['Se requiere 1 año de experiencia en Python, pero se valoran 4 años de experiencia con AWS.', 1, 88],
+            ['Se requieren 3 años de experiencia en Python.', 3, 44],
+            ['We have 15 years of experience as a company. Minimum 2 years of experience building APIs.', 2, 74],
+        ])('separa requisitos y preferencias: %s', (description, anos, score) => {
+            const oferta = { ...ofertaBase, description };
+            expect(extraerAnosExperienciaMinimos(oferta)).toBe(anos);
+            expect(aplicarReglasDuras(oferta, resultadoAlto).score).toBe(score);
+        });
+
+        it('no toma como obligatorio un campo del portal marcado como deseable', () => {
+            expect(extraerAnosExperienciaMinimos({
+                ...ofertaBase,
+                experiencia_requerida: '3 años de experiencia (deseable)',
+                description: 'Mínimo 1 año de experiencia en SQL.',
+            })).toBe(1);
+        });
+
         it('limita a máximo 44 y veredicto "No" cuando se piden 3 años o más', () => {
             const acotado = aplicarReglasDuras(
                 { ...ofertaBase, experiencia_requerida: '3+ años' },

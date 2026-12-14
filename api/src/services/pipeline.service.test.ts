@@ -78,6 +78,20 @@ describe('pipeline.service', () => {
             expect(prioridadOferta(datos)).toBeGreaterThan(prioridadOferta(web));
         });
 
+        it('prioriza puestos junior relevantes antes de gastar el cupo en perfiles senior', () => {
+            const junior = {
+                ...oferta('Data Engineer Junior', 'u1'),
+                description: 'Se valoran 3 años de experiencia.',
+            };
+            const senior = {
+                ...oferta('Data Engineer Python ETL', 'u2', ['Python', 'SQL', 'ETL']),
+                description: 'Se requieren 3 años de experiencia.',
+            };
+            const sinNivel = oferta('Data Engineer', 'u3');
+            expect(prioridadOferta(junior)).toBeGreaterThan(prioridadOferta(sinNivel));
+            expect(prioridadOferta(sinNivel)).toBeGreaterThan(prioridadOferta(senior));
+        });
+
         it('valora el doble lo que aparece en el título que lo que aparece en el stack', () => {
             const enTitulo = oferta('Python Developer', 'u1');
             const enStack = oferta('Developer', 'u2', ['Python']);
@@ -93,6 +107,29 @@ describe('pipeline.service', () => {
             vi.mocked(existeOfertaPorUrl).mockResolvedValue(false);
             vi.mocked(obtenerOfertasExistentesClaves).mockResolvedValue([]);
             vi.mocked(obtenerPuestosRecientes).mockResolvedValue([]);
+        });
+
+        it('puntúa InfoJobs antes si la relevancia empata y el cupo solo alcanza para una oferta', async () => {
+            process.env.SCORING_MAX_POR_EJECUCION = '1';
+            const linkedin = oferta('Junior Data Engineer', 'https://linkedin.com/jobs/view/123', ['Python'], 'Empresa A');
+            const infojobs = { ...oferta('Junior Data Engineer', 'https://www.infojobs.net/malaga/data/of-i' + 'a'.repeat(32), ['Python'], 'Empresa B'), fuente: 'InfoJobs' };
+            vi.mocked(scoreOffer).mockResolvedValue(nota(80, 'Si'));
+            const resultado = await procesarOfertas([linkedin, infojobs]);
+            expect(scoreOffer).toHaveBeenCalledTimes(1);
+            expect(scoreOffer).toHaveBeenCalledWith(expect.objectContaining({ fuente: 'InfoJobs' }));
+            expect(resultado.pendientes).toBe(1);
+        });
+
+        it('detecta el mismo ID de LinkedIn ya guardado aunque el slug sea distinto', async () => {
+            vi.mocked(obtenerOfertasExistentesClaves).mockResolvedValue([{
+                empresa: 'Empresa A', titulo_puesto: 'Data Engineer',
+                url_oferta: 'https://es.linkedin.com/jobs/view/data-engineer-anterior-4494936700?x=1',
+                ubicacion: 'Málaga', fuente: 'LinkedIn',
+            }]);
+            const nueva = oferta('Junior Data Engineer', 'https://www.linkedin.com/jobs/view/4494936700', ['Python']);
+            const resultado = await procesarOfertas([nueva]);
+            expect(resultado.omitidas).toBe(1);
+            expect(scoreOffer).not.toHaveBeenCalled();
         });
 
         afterEach(() => {

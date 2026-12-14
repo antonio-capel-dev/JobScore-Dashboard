@@ -3,8 +3,8 @@ import path from "node:path";
 import { exec } from "node:child_process";
 import { promisify } from "node:util";
 import { ParsedOffer, parseOffersCsv, parseOffersCsvFromText } from "./csvImport.service";
-import { claveDeduplicacion, limpiarOferta } from "./offerCleaning.service";
-import { scoreOffer, ScoringResult, LimiteProveedorError } from "./scoring.service";
+import { claveDeduplicacion, claveUrlOferta, esFuenteInfoJobs, limpiarOferta } from "./offerCleaning.service";
+import { scoreOffer, ScoringResult, LimiteProveedorError, extraerAnosExperienciaMinimos } from "./scoring.service";
 import { sendOfferNotification } from "./telegram.service";
 import { existeOfertaPorUrl, guardarOferta, obtenerOfertasExistentesClaves, obtenerPuestosRecientes } from "../db/offers.repository";
 import { RegistroDePuestos, aplicarTopeSinDescripcion } from "./normalizacion.service";
@@ -34,7 +34,13 @@ const PALABRAS_PRIORITARIAS = /\b(python|data|datos|ia|ai|ml|llm|llms|rag|genai|
  */
 export function prioridadOferta(offer: ParsedOffer): number {
     const contar = (texto: string) => new Set((texto.match(PALABRAS_PRIORITARIAS) ?? []).map(p => p.toLowerCase())).size;
-    return contar(offer.titulo_puesto ?? '') * 2 + contar((offer.stack_tecnologico ?? []).join(' '));
+    const titulo = offer.titulo_puesto ?? '';
+    const base = contar(titulo) * 2 + contar((offer.stack_tecnologico ?? []).join(' '));
+    if (base === 0) return 0;
+    const anos = extraerAnosExperienciaMinimos(offer);
+    if ((anos !== null && anos >= 3) || /\b(?:senior|staff|principal|lead)\b/i.test(titulo)) return -1;
+    const junior = /\b(?:junior|jr|trainee|graduate|entry[- ]level|becari[oa]|pr[aá]cticas)\b/i.test(titulo);
+    return base + (junior || (anos !== null && anos <= 1) ? 4 : 0);
 }
 
 function leerEntero(nombre: string, porDefecto: number): number {
@@ -116,7 +122,7 @@ export async function procesarOfertas(ofertas: ParsedOffer[]): Promise<ProcessSo
     const urlsGuardadas = new Set<string>();
     const clavesGuardadas = new Set<string>();
     for (const item of existentes) {
-        if (item.url_oferta) urlsGuardadas.add(item.url_oferta);
+        if (item.url_oferta) urlsGuardadas.add(claveUrlOferta(item.url_oferta));
         const clave = claveDeduplicacion(item.empresa, item.titulo_puesto, item.ubicacion ?? '', item.fuente);
         if (clave) clavesGuardadas.add(clave);
     }
@@ -137,7 +143,8 @@ export async function procesarOfertas(ofertas: ParsedOffer[]): Promise<ProcessSo
     for (const rawOffer of ofertas) {
         const offer = limpiarOferta(rawOffer);
 
-        if (urlsVistas.has(offer.url_oferta) || urlsGuardadas.has(offer.url_oferta)) {
+        const urlClave = claveUrlOferta(offer.url_oferta);
+        if (urlsVistas.has(urlClave) || urlsGuardadas.has(urlClave)) {
             omitidas++;
             continue;
         }
@@ -160,14 +167,17 @@ export async function procesarOfertas(ofertas: ParsedOffer[]): Promise<ProcessSo
             continue;
         }
 
-        urlsVistas.add(offer.url_oferta);
+        urlsVistas.add(urlClave);
         if (clave) clavesVistas.add(clave);
         puestosVistos.anadir(offer.titulo_puesto, offer.empresa);
         nuevas.push(offer);
     }
 
     // 2. Primero las que más se parecen al objetivo; el resto se queda para la siguiente ejecución
-    const ordenadas = [...nuevas].sort((a, b) => prioridadOferta(b) - prioridadOferta(a));
+    const ordenadas = nuevas
+        .map(offer => ({ offer, prioridad: prioridadOferta(offer) }))
+        .sort((a, b) => b.prioridad - a.prioridad || Number(esFuenteInfoJobs(b.offer)) - Number(esFuenteInfoJobs(a.offer)))
+        .map(({ offer }) => offer);
     const aPuntuar = ordenadas.slice(0, maxLlamadas);
     let pendientes = ordenadas.length - aPuntuar.length;
 

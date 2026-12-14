@@ -1,5 +1,5 @@
 import 'dotenv/config';
-import { ParsedOffer } from "./csvImport.service";
+import type { ParsedOffer } from "./csvImport.service";
 import { PERFIL_CANDIDATO, formatearPerfilParaPrompt } from "./perfilCandidato";
 
 // Router de OpenRouter que elige entre los modelos gratuitos disponibles (la lista cambia a menudo).
@@ -65,14 +65,14 @@ function extraerAnosEnCampoEstructurado(texto: string): number | null {
     if (!limpio) return null;
 
     // Rangos explícitos: "1-3 años", "entre 1 y 3 años", "de 2 a 4 years"
-    const rango = limpio.match(/(?:entre\s+|de\s+)?(\d{1,2})\s*(?:[-–]|y|a|to)\s*(\d{1,2})\s*(?:a[ñn]os|years?)\b/i);
+    const rango = limpio.match(/(?:entre\s+|de\s+)?(\d{1,2})\s*(?:[-–]|y|a|to)\s*(\d{1,2})\s*(?:a[ñn]os?|years?)\b/i);
     if (rango) {
         const min = Number(rango[1]);
         if (Number.isInteger(min) && min >= 0 && min <= 20) return min;
     }
 
     // Cantidad directa: "3 años", "+3 años", "3+ years", "mínimo 2 años"
-    const directo = limpio.match(/(?:[+>]?\s*|m[ií]nimo\s+|al\s+menos\s+|at\s+least\s+)?(\d{1,2})\s*\+?\s*(?:a[ñn]os|years?)\b/i);
+    const directo = limpio.match(/(?:[+>]?\s*|m[ií]nimo\s+|al\s+menos\s+|at\s+least\s+)?(\d{1,2})\s*\+?\s*(?:a[ñn]os?|years?)\b/i);
     if (directo) {
         const anos = Number(directo[1]);
         if (Number.isInteger(anos) && anos >= 0 && anos <= 20) return anos;
@@ -81,54 +81,52 @@ function extraerAnosEnCampoEstructurado(texto: string): number | null {
     return null;
 }
 
-/**
- * Extrae años mínimos de experiencia de la descripción solo cuando aparece en un contexto
- * claro de requisito de experiencia (evita falsos positivos como "15 años en el sector").
- */
+// No convertir preferencias, negaciones ni trayectoria empresarial en un descarte.
+const EXPERIENCIA_OPCIONAL = /\b(?:se valor(?:a|ará|an|arán)|valorable|deseable|preferible|prefer(?:red|ably)|nice.to.have|a plus|no (?:se requieren?|es (?:necesari[oa]|obligatori[oa])|imprescindible)|(?:not|without) (?:required|mandatory|essential|experience))(?=$|[^\p{L}])/iu;
+const TRAYECTORIA_EMPRESA = /\b(?:somos|llevamos|contamos con|nuestra empresa|nuestra trayectoria|our company|our track record|we (?:are|have)|(?:empresa|consultora|compañía|company|consultancy) con)\b/iu;
+const EXPERIENCIA_OBLIGATORIA = /\b(?:se requiere[n]?|requerimos|buscamos (?:un |una )?[^:;]{0,60}\bcon|imprescindible|obligatori[oa]|requerid[oa]|m[ií]nim[oa]|al menos|must(?: have)?|required|mandatory|essential|at least|minimum)\b/iu;
+
+/** En texto libre solo usamos requisitos con evidencia explícita. */
 function extraerAnosEnDescripcion(descripcion: string): number | null {
-    const texto = descripcion.trim();
-    if (!texto) return null;
-
-    const patrones: RegExp[] = [
-        // "1-3 años de experiencia", "3+ years of experience", "2 años de experiencia previa"
-        /(?:entre\s+|de\s+)?(\d{1,2})\s*(?:\+|(?:[-–]|y|a|to)\s*\d{1,2})?\s*(?:a[ñn]os|years?)\s+(?:de\s+experiencia|of\s+(?:relevant\s+|professional\s+|work\s+)?experience)\b/gi,
-        // "experiencia mínima de 3 años", "experiencia previa de 2-3 años", "minimum 3 years"
-        /(?:experiencia(?:\s+m[ií]nima|\s+previa|\s+demostrable|\s+requerida)?\s+(?:de\s+)?|m[ií]nimo\s+(?:de\s+)?|al\s+menos\s+|at\s+least\s+|minimum\s+(?:of\s+)?)(\d{1,2})\s*(?:\+|(?:[-–]|y|a|to)\s*\d{1,2})?\s*(?:a[ñn]os|years?)\b/gi,
-    ];
-
     const encontrados: number[] = [];
-    for (const patron of patrones) {
-        for (const match of texto.matchAll(patron)) {
-            const anos = Number(match[1]);
-            if (Number.isInteger(anos) && anos >= 0 && anos <= 20) {
-                encontrados.push(anos);
-            }
+    let seccion: 'requisitos' | 'opcional' | 'otra' = 'otra';
+
+    for (const fragmento of descripcion.split(/\r?\n|;|[.!?](?=\s|$)/u)) {
+        const texto = fragmento.trim().replace(/^[-–—•*]\s*/u, '');
+        if (!texto) continue;
+
+        const encabezado = texto.match(/^(requisitos(?: mínimos| obligatorios| deseables)?|(?:minimum |mandatory )?requirements|what you bring|se valorará|deseables|valorable|nice.to.have|preferred(?: qualifications)?|sobre nosotros|about us|responsabilidades|responsibilities|beneficios|benefits|qué ofrecemos|what we offer)(?:\s*:\s*|$)/iu);
+        if (encabezado) {
+            const etiqueta = encabezado[1]!;
+            seccion = /deseable|valor|nice|preferred/iu.test(etiqueta) ? 'opcional'
+                : /requisitos|requirements|what you bring/iu.test(etiqueta) ? 'requisitos' : 'otra';
+        }
+        const contenido = encabezado ? texto.slice(encabezado[0].length) : texto;
+        // Una línea puede mezclar un mínimo y una preferencia separados por coma.
+        for (const clausula of contenido.split(/,|\b(?:pero|but|aunque|however)\b/iu)) {
+            if (EXPERIENCIA_OPCIONAL.test(clausula) || TRAYECTORIA_EMPRESA.test(clausula)) continue;
+            if (seccion === 'opcional') continue;
+            const explicito = EXPERIENCIA_OBLIGATORIA.test(clausula);
+            if (!explicito && seccion !== 'requisitos') continue;
+            if (!/\b(?:experiencia|experience)\b/iu.test(clausula)) continue;
+
+            const anos = extraerAnosEnCampoEstructurado(clausula);
+            if (anos !== null) encontrados.push(anos);
         }
     }
 
-    if (encontrados.length === 0) return null;
-    // Si la oferta menciona varios requisitos (p. ej. 1 año en X y 3 años en Y), manda el más exigente
-    return Math.max(...encontrados);
+    return encontrados.length ? Math.max(...encontrados) : null;
 }
 
-/**
- * Determina el requisito mínimo de años de experiencia de una oferta.
- * Prioriza el campo estructurado `experiencia_requerida`, luego el título y por último la descripción.
- */
 export function extraerAnosExperienciaMinimos(offer: Pick<ParsedOffer, 'experiencia_requerida' | 'titulo_puesto' | 'description'>): number | null {
-    if (offer.experiencia_requerida) {
-        const enCampo = extraerAnosEnCampoEstructurado(offer.experiencia_requerida);
+    const campo = offer.experiencia_requerida ?? '';
+    // El portal puede etiquetar como «experiencia requerida» un dato marcado como deseable.
+    if (!EXPERIENCIA_OPCIONAL.test(campo) && !TRAYECTORIA_EMPRESA.test(campo)) {
+        const enCampo = extraerAnosEnCampoEstructurado(campo);
         if (enCampo !== null) return enCampo;
     }
-
-    const enTitulo = extraerAnosEnCampoEstructurado(offer.titulo_puesto || '');
-    if (enTitulo !== null) return enTitulo;
-
-    if (offer.description) {
-        return extraerAnosEnDescripcion(offer.description);
-    }
-
-    return null;
+    const enTitulo = extraerAnosEnDescripcion(offer.titulo_puesto || '');
+    return enTitulo ?? extraerAnosEnDescripcion(offer.description ?? '');
 }
 
 export function veredictoDesdeScore(score: number): 'Si' | 'Quizas' | 'No' {
@@ -185,7 +183,7 @@ Reglas estrictas de evaluación:
 2. Plan A (score 75 o más si es junior, 0-1 años): Junior AI Engineer, Junior Data Engineer, Python Developer con datos o APIs, GenAI Developer, puestos con LLM o RAG. Reserva 85 o más solo para encajes muy claros (junior + stack principal + zona válida).
 3. Plan cercano (score 60-74, veredicto "Quizas"): Data Analyst con SQL/Python, automatización con IA, y Full Stack solo si tiene componente directo de IA. Desarrollo web sin componente de IA → máximo 55.
 4. Experiencia y seniority:
-   - 0-1 años, junior, trainee o prácticas: encaja sin penalización.
+   - 0-1 años, junior, trainee o prácticas: encaja sin penalización. Los años de trayectoria de la empresa y las preferencias no son mínimos del candidato.
    - 2 años de experiencia: score máximo 74 ("Quizas"), aunque todo lo demás encaje.
    - 3 años o más, o seniority Senior/Lead/Staff/Principal/Architect: score menor de 45 y veredicto "No".
 5. Zona: Málaga (capital, PTA y alrededores) en presencial o híbrido, o remoto en España. Si exige presencial o híbrido fuera de esa zona, score menor de 45 y veredicto "No".

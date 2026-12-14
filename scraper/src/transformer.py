@@ -1,6 +1,4 @@
 import re
-import pandas as pd
-from datetime import date
 
 
 def limpiar_fecha(fecha_raw:str) ->str:
@@ -71,7 +69,7 @@ def transformar_ofertas(ofertas: list[dict]) ->list[dict]:
             oferta["modalidad"] = detectar_modalidad(oferta.get("description"))
             oferta["nivel_ingles"] = detectar_ingles(oferta.get("description"))
             oferta["stack_tecnologico"] = detectar_stack(oferta.get("description"))
-            oferta.pop("description", None)
+            # La API necesita el anuncio original para distinguir requisitos y preferencias.
         return ofertas 
 
 
