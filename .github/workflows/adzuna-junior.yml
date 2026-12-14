@@ -1,0 +1,46 @@
+name: Adzuna junior
+on:
+  schedule:
+    - cron: '43 7 * * *'
+      timezone: Europe/Madrid
+  workflow_dispatch:
+    inputs:
+      solo_captura:
+        description: 'Solo probar la captura; no escribir en JobScore'
+        type: boolean
+        default: true
+
+permissions:
+  contents: read
+
+concurrency:
+  group: adzuna-junior
+  cancel-in-progress: false
+
+jobs:
+  ingesta:
+    # Activación explícita: evita fallos diarios si aún no existen los secretos.
+    if: github.event_name == 'workflow_dispatch' || vars.ADZUNA_INGEST_ENABLED == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 18
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+          cache: pip
+          cache-dependency-path: scraper/requirements.txt
+      - run: pip install -r scraper/requirements.txt
+      - run: python -m unittest discover -s scraper/tests
+      - name: Capturar y verificar la ingesta
+        env:
+          ADZUNA_APP_ID: ${{ secrets.ADZUNA_APP_ID }}
+          ADZUNA_APP_KEY: ${{ secrets.ADZUNA_APP_KEY }}
+          JOBSCORE_API_KEY: ${{ secrets.JOBSCORE_API_KEY }}
+          SOLO_CAPTURA: ${{ github.event_name == 'workflow_dispatch' && inputs.solo_captura }}
+        run: |
+          if [ "$SOLO_CAPTURA" = true ]; then
+            python scraper/src/ingesta_adzuna.py --solo-captura
+          else
+            python scraper/src/ingesta_adzuna.py
+          fi

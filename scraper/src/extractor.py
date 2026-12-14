@@ -38,8 +38,18 @@ BUSQUEDAS = {
     ],
 }
 
+BUSQUEDAS_MALAGA = (
+    "junior python", "data engineer junior", "practicas datos",
+    "automatizacion junior", "inteligencia artificial junior",
+)
 
-def buscar_ofertas(termino: str, categoria: str, paginas: int = 2) -> list[dict]:
+
+class AdzunaError(RuntimeError):
+    """Fallo de acceso o de cuota; nunca incluye el enlace con la clave."""
+
+
+
+def buscar_ofertas(termino: str, categoria: str, paginas: int = 2, donde: str | None = None) -> list[dict]:
     """
     Llama a la API de Adzuna y devuelve ofertas para un término de búsqueda.
     """
@@ -55,20 +65,26 @@ def buscar_ofertas(termino: str, categoria: str, paginas: int = 2) -> list[dict]
             "max_days_old": 30, # Solo ofertas de los últimos 30 días
         }
         
+        if donde:
+            params["where"] = donde
+
         try:
-            respuesta = requests.get(url, params=params, timeout=10)
+            respuesta = requests.get(url, params=params, timeout=10, allow_redirects=False)
+            if respuesta.status_code in (401, 403, 429):
+                raise AdzunaError(f"Adzuna devolvió HTTP {respuesta.status_code}; revisar credenciales o cuota.")
             if respuesta.status_code != 200:
                 print(f"Advertencia: Adzuna devolvió status {respuesta.status_code} para '{termino}' (página {pagina})")
                 continue
             datos = respuesta.json()
-        except Exception as e:
-            print(f"Error consultando Adzuna para '{termino}' (página {pagina}): {e}")
+        except (requests.RequestException, ValueError):
+            print(f"Error de conexión o respuesta no válida de Adzuna para '{termino}' (página {pagina}).")
             continue
 
         ofertas = datos.get("results", [])
         for oferta in ofertas:
             resultados.append({
                 "fecha_scrape": date.today().isoformat(),
+                "fuente": "Adzuna",
                 "fecha_publicacion": oferta.get("created", None),
                 "empresa": oferta.get("company", {}).get("display_name", None),
                 "titulo_puesto": oferta.get("title", None),
@@ -91,12 +107,21 @@ def extraer_todas():
     """
     Ejecuta búsquedas para todos los términos del diccionario BUSQUEDAS.
     """
-    todas = []
-    for categoria, terminos in BUSQUEDAS.items():
-        for termino in terminos:
-            resultados = buscar_ofertas(termino, categoria)
-            todas.extend(resultados)
-    return todas
+    if not APP_ID or not APP_KEY:
+        raise AdzunaError("Configura ADZUNA_APP_ID y ADZUNA_APP_KEY antes de ejecutar.")
+    unicas = {}
+    # Cinco primeras páginas de Málaga sustituyen cinco segundas páginas nacionales:
+    # conservamos un máximo de 40 peticiones por ejecución.
+    consultas = [(termino, "IA", 1, "Málaga") for termino in BUSQUEDAS_MALAGA]
+    consultas += [
+        (termino, categoria, 1 if termino in BUSQUEDAS_MALAGA else 2, None)
+        for categoria, terminos in BUSQUEDAS.items() for termino in terminos
+    ]
+    for termino, categoria, paginas, donde in consultas:
+        for oferta in buscar_ofertas(termino, categoria, paginas=paginas, donde=donde):
+            if oferta.get("url_oferta"):
+                unicas.setdefault(oferta["url_oferta"], oferta)
+    return list(unicas.values())
 
 if __name__ == "__main__":
     resultados = extraer_todas()

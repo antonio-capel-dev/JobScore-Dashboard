@@ -9,6 +9,7 @@ import {
     formatearFechaCompleta,
     formatearFechaRelativa,
 } from '../utils/ofertasMetricas';
+import { AdzunaSource } from './AdzunaSource';
 import { ScoreRing } from './ScoreRing';
 import { formatearEstadoConAntiguedad } from '../utils/estadoCandidatura';
 import { FeedbackStudio } from './FeedbackStudio';
@@ -294,6 +295,7 @@ export function OfferRow({ oferta, editable, onCambiarEstado, onGuardarNotas }: 
                         </a>
                     )}
                 </div>
+                <AdzunaSource oferta={oferta} />
             </div>
 
             {/* Panel expandido */}

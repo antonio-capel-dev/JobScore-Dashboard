@@ -49,6 +49,19 @@ python src/pipeline.py
 
 Desde `scraper/`, ejecuta `python -m unittest discover -s tests`. Las pruebas no llaman a Adzuna.
 
+## Ejecución diaria en GitHub Actions
+
+El workflow `Adzuna junior` está previsto para las **07:43 (Europe/Madrid)**. Configura
+`ADZUNA_APP_ID`, `ADZUNA_APP_KEY` y `JOBSCORE_API_KEY` como secretos del repositorio;
+no los guardes en el código, el historial ni los logs. Prueba primero con **Run workflow**
+y **solo_captura** activado. Tras confirmar esa ejecución, usa **solo_captura** desactivado
+para la primera importación real y comprueba su resumen antes de fijar la variable
+`ADZUNA_INGEST_ENABLED=true`. No lo actives en paralelo con otro envío automático de Adzuna.
+
+Se consultan cinco combinaciones específicas de Málaga y búsquedas nacionales, con un
+máximo de 40 peticiones en total. Con un error de autenticación o de cuota se interrumpe
+la captura. La importación se envía una vez y el workflow consulta su estado final.
+
 ## Campos extraídos
 
 El scraper produce dos CSV con esquemas parcialmente distintos según la fuente. La tabla `offers` en Supabase (`api/db/migrations/0001_create_offers.sql`) los unifica en un único esquema; el import del API tiene que saber que cada fuente rellena los campos de forma diferente.
@@ -71,7 +84,7 @@ El scraper produce dos CSV con esquemas parcialmente distintos según la fuente.
 | nivel_ingles | string, valores cerrados en minúscula: `b1` \| `b2` \| `c1` \| `c2` \| `nativo` \| `requerido` \| `no especificado` | Detectado por regex sobre la descripción de la oferta. |
 | url_oferta | string, URL | Enlace directo a la oferta. Único por fila (clave única en Supabase). |
 
-No incluye `fuente` ni `encaja_perfil`.
+El nuevo CSV identifica la fuente como `Adzuna`; no incluye `encaja_perfil`.
 
 ### Tecnoempleo (`data/empleos_tech_ia_web.csv`)
 

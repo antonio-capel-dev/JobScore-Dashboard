@@ -11,13 +11,17 @@ from transformer import transformar_ofertas
 class CapturaJuniorTest(unittest.TestCase):
     @patch("extractor.buscar_ofertas", return_value=[])
     def test_prioriza_consultas_junior_sin_ampliar_presupuesto(self, buscar):
-        extraer_todas()
-        consultas = [llamada.args for llamada in buscar.call_args_list]
-        self.assertEqual(len(consultas), 20)
-        self.assertEqual(len(set(consultas)), 20)
-        self.assertIn(("data engineer junior", "IA"), consultas)
-        self.assertIn(("automatizacion junior", "IA"), consultas)
-        self.assertNotIn(("desarrollador wordpress", "WEB"), consultas)
+        with patch("extractor.APP_ID", "test"), patch("extractor.APP_KEY", "test"):
+            extraer_todas()
+        consultas = buscar.call_args_list
+        self.assertEqual(len(consultas), 25)
+        self.assertEqual(sum(c.kwargs["paginas"] for c in consultas), 40)
+        self.assertEqual(
+            [c.args for c in consultas if c.kwargs["donde"] == "Málaga"][:2],
+            [("junior python", "IA"), ("data engineer junior", "IA")],
+        )
+        self.assertTrue(any(c.args == ("automatizacion junior", "IA") for c in consultas))
+        self.assertFalse(any(c.args == ("desarrollador wordpress", "WEB") for c in consultas))
 
     @patch("extractor.time.sleep")
     @patch("extractor.requests.get")
@@ -32,6 +36,7 @@ class CapturaJuniorTest(unittest.TestCase):
         }]}
         [oferta] = transformar_ofertas(buscar_ofertas("data engineer junior", "IA", paginas=1))
         self.assertEqual(oferta["description"], descripcion)
+        self.assertEqual(oferta["fuente"], "Adzuna")
         self.assertEqual(oferta["modalidad"], "remoto")
         self.assertEqual(oferta["fecha_publicacion"], "2026-12-10")
 

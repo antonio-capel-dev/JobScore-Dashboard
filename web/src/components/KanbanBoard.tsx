@@ -1,6 +1,7 @@
 import { ExternalLink, PenLine } from 'lucide-react';
 import type { Offer } from '../types/offer';
 import { etiquetaModalidad } from '../utils/ofertasMetricas';
+import { AdzunaSource } from './AdzunaSource';
 import { ScoreRing } from './ScoreRing';
 import { formatearEstadoConAntiguedad } from '../utils/estadoCandidatura';
 
@@ -72,6 +73,8 @@ export function KanbanBoard({ ofertas, onCambiarEstado }: KanbanBoardProps) {
                                             </div>
                                             <ScoreRing score={oferta.score} size={36} />
                                         </div>
+
+                                        <AdzunaSource oferta={oferta} />
 
                                         {oferta.estado_candidatura && (
                                             <p className="text-xs text-ink-muted tabular-nums">
