@@ -94,7 +94,7 @@ function TarjetaPortal({ portal }: { portal: ResumenPortal7d }) {
             </dl>
 
             <p className="text-[11px] text-ink-secondary font-mono tabular-nums">
-                Nuevas evaluables · Postular {portal.decisiones.postular} · Aclarar {portal.decisiones.aclarar} · Descartar {portal.decisiones.descartar}
+                Nuevas evaluables · Postular {portal.decisiones.postular} · Descartar {portal.decisiones.descartar}
             </p>
         </div>
     );
