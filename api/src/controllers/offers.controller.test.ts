@@ -12,9 +12,28 @@ vi.mock('../db/offers.repository', () => ({
     purgarOfertasDescartadas: vi.fn(),
 }));
 
-vi.mock('../services/scoring.service', () => ({
-    scoreOffer: vi.fn(),
+vi.mock('../db/offerInbox.repository', () => ({
+    leerEntradasDecision: vi.fn(),
 }));
+
+vi.mock('../db/ingestionRuns.repository', () => ({
+    registrarIngestas: vi.fn(),
+    leerIngestasRecientes: vi.fn(),
+}));
+
+vi.mock('../services/pipeline.service', async (importOriginal) => {
+    const original = await importOriginal<typeof import('../services/pipeline.service')>();
+    return {
+        ...original,
+        capturarOfertas: vi.fn(),
+        puntuarBandeja: vi.fn(),
+    };
+});
+
+vi.mock('../services/scoring.service', async (importOriginal) => {
+    const original = await importOriginal<typeof import('../services/scoring.service')>();
+    return { ...original, scoreOffer: vi.fn() };
+});
 
 vi.mock('../middleware/auth', () => ({
     identificarSolicitante: vi.fn(),
@@ -22,8 +41,10 @@ vi.mock('../middleware/auth', () => ({
 
 import {
     createManualOffer,
+    getDecisionInbox,
     getOffers,
     updateOfferStatus,
+    uploadOffersCsv,
     validarOfertaManual,
 } from './offers.controller';
 import {
@@ -33,6 +54,9 @@ import {
     obtenerIdOfertaPorUrl,
     obtenerOfertas,
 } from '../db/offers.repository';
+import { leerEntradasDecision } from '../db/offerInbox.repository';
+import { leerIngestasRecientes, registrarIngestas } from '../db/ingestionRuns.repository';
+import { capturarOfertas } from '../services/pipeline.service';
 import { scoreOffer } from '../services/scoring.service';
 import { identificarSolicitante } from '../middleware/auth';
 
@@ -51,6 +75,10 @@ function mockRes() {
         },
         setHeader(k: string, v: string) {
             this.headers[k] = v;
+        },
+        set(k: string, v: string) {
+            this.headers[k] = v;
+            return this;
         },
     };
     return res;
@@ -280,6 +308,88 @@ describe('offers.controller', () => {
                     notas: null,
                 },
             ]);
+        });
+    });
+
+    describe('uploadOffersCsv y getDecisionInbox (observabilidad de ingesta)', () => {
+        it('registra estado fallo (y nunca 0 ofertas) cuando falla la captura en base de datos', async () => {
+            vi.mocked(capturarOfertas).mockRejectedValueOnce(new Error('Supabase timeout'));
+            const csvText = [
+                'fuente,empresa,titulo_puesto,ubicacion,modalidad,url_oferta',
+                'InfoJobs,DataSur,Junior Python,Málaga,remoto,https://www.infojobs.net/malaga/py/of-i' + 'a'.repeat(32),
+            ].join('\n');
+            const req = { body: { csvText } } as unknown as Request;
+            const res = mockRes();
+
+            await uploadOffersCsv(req, res as unknown as Response);
+
+            expect(res.statusCode).toBe(503);
+            expect(registrarIngestas).toHaveBeenCalledWith([
+                expect.objectContaining({
+                    portal: 'infojobs',
+                    origen: 'importacion_csv',
+                    estado: 'fallo',
+                    recibidas: null,
+                    nuevas: null,
+                    duplicadas: null,
+                }),
+            ]);
+        });
+
+        it('registra estado fallo (y nunca 0 ofertas) cuando el CSV está corrupto', async () => {
+            const req = { body: { csvText: '"sin cerrar', portal: 'InfoJobs' } } as unknown as Request;
+            const res = mockRes();
+
+            await uploadOffersCsv(req, res as unknown as Response);
+
+            expect(res.statusCode).toBe(400);
+            expect(registrarIngestas).toHaveBeenCalledWith([
+                expect.objectContaining({
+                    portal: 'infojobs',
+                    origen: 'importacion_csv',
+                    estado: 'fallo',
+                    recibidas: null,
+                    nuevas: null,
+                    duplicadas: null,
+                }),
+            ]);
+        });
+
+        it('incluye captacion de 7 días en la bandeja privada sin caché', async () => {
+            vi.mocked(leerEntradasDecision).mockResolvedValue({
+                capturas: [],
+                ofertas: [],
+                pendientes: 0,
+            });
+            vi.mocked(leerIngestasRecientes).mockResolvedValue([{
+                portal: 'infojobs',
+                origen: 'importacion_csv',
+                estado: 'ok',
+                ejecutada_en: new Date().toISOString(),
+                recibidas: 30,
+                nuevas: 0,
+                duplicadas: 30,
+                descartadas_prefiltro: 0,
+            }]);
+            const res = mockRes();
+
+            await getDecisionInbox({} as Request, res as unknown as Response);
+
+            expect(res.statusCode).toBe(200);
+            expect(res.headers['Cache-Control']).toBe('private, no-store');
+            expect(res.body).toMatchObject({
+                pendientes: 0,
+                captacion: [
+                    expect.objectContaining({
+                        portal: 'infojobs',
+                        estado: 'sin_novedades',
+                        estadoScraper: 'sin_datos_scraper',
+                        recibidas: 30,
+                        nuevas: 0,
+                        duplicadas: 30,
+                    }),
+                ],
+            });
         });
     });
 });

@@ -3,6 +3,7 @@ import fs from 'node:fs';
 import { deduplicarOfertas, esFuenteInfoJobs, limpiarOferta } from './offerCleaning.service';
 import { modalidadDesdeTitulo, normalizarOferta } from './normalizacion.service';
 import { extraerAnosExperienciaMinimos } from './scoring.service';
+import { normalizarPortal } from './captacionPortales.service';
 
 export interface ParsedOffer {
     fecha_scrape: string;
@@ -212,7 +213,22 @@ export function filterOffers(offers: ParsedOffer[]): ParsedOffer[] {
 
 type CsvRow = Record<string, string | undefined>;
 
-export function parseOffersCsvFromText(contenido: string): ParsedOffer[] {
+export interface ResumenParseoPortal {
+    recibidas: number;
+    descartadasPrefiltro: number;
+    duplicadasLote: number;
+}
+
+export interface AnalisisCsv {
+    ofertas: ParsedOffer[];
+    porPortal: Record<string, ResumenParseoPortal>;
+}
+
+function asegurarPortal(mapa: Record<string, ResumenParseoPortal>, portal: string): ResumenParseoPortal {
+    return (mapa[portal] ??= { recibidas: 0, descartadasPrefiltro: 0, duplicadasLote: 0 });
+}
+
+export function analizarCsvDesdeTexto(contenido: string): AnalisisCsv {
     const filas = parse(contenido, {
         columns: true,
         skip_empty_lines: true,
@@ -244,7 +260,38 @@ export function parseOffersCsvFromText(contenido: string): ParsedOffer[] {
         description: fila.description || '',
     }));
 
-    return deduplicarOfertas(filterOffers(prepararOfertas(parsedOffers)));
+    const porPortal: Record<string, ResumenParseoPortal> = {};
+    const viables: ParsedOffer[] = [];
+    const viablesPorPortal = new Map<string, number>();
+
+    for (const raw of parsedOffers) {
+        const portal = normalizarPortal(raw);
+        const contadores = asegurarPortal(porPortal, portal);
+        contadores.recibidas++;
+        const filtradas = filterOffers(prepararOfertas([raw]));
+        if (!filtradas.length) {
+            contadores.descartadasPrefiltro++;
+            continue;
+        }
+        viables.push(filtradas[0]);
+        viablesPorPortal.set(portal, (viablesPorPortal.get(portal) ?? 0) + 1);
+    }
+
+    const ofertas = deduplicarOfertas(viables);
+    const dedupPorPortal = new Map<string, number>();
+    for (const oferta of ofertas) {
+        const portal = normalizarPortal(oferta);
+        dedupPorPortal.set(portal, (dedupPorPortal.get(portal) ?? 0) + 1);
+    }
+    for (const [portal, totalViables] of viablesPorPortal) {
+        asegurarPortal(porPortal, portal).duplicadasLote = totalViables - (dedupPorPortal.get(portal) ?? 0);
+    }
+
+    return { ofertas, porPortal };
+}
+
+export function parseOffersCsvFromText(contenido: string): ParsedOffer[] {
+    return analizarCsvDesdeTexto(contenido).ofertas;
 }
 
 /**
@@ -266,7 +313,10 @@ export function prepararOfertas(ofertas: ParsedOffer[]): ParsedOffer[] {
     return resultado;
 }
 
+export function analizarCsv(filePath: string): AnalisisCsv {
+    return analizarCsvDesdeTexto(fs.readFileSync(filePath, 'utf-8'));
+}
+
 export function parseOffersCsv(filePath: string): ParsedOffer[] {
-    const contenido = fs.readFileSync(filePath, 'utf-8');
-    return parseOffersCsvFromText(contenido);
+    return analizarCsv(filePath).ofertas;
 }

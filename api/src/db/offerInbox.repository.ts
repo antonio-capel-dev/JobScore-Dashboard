@@ -7,10 +7,11 @@ export interface FilaBandeja {
     oferta: ParsedOffer;
     prioridad: number;
     preferida: boolean;
+    recibida_en?: string;
     puntuada_en: string | null;
 }
 
-type Captura = Omit<FilaBandeja, 'puntuada_en'>;
+type Captura = Omit<FilaBandeja, 'puntuada_en' | 'recibida_en'>;
 
 export async function guardarEnBandeja(filas: Captura[]): Promise<number> {
     let insertadas = 0;
@@ -52,8 +53,8 @@ export async function leerEntradasDecision(): Promise<{
     pendientes: number;
 }> {
     const [capturas, existentes, cola] = await Promise.all([
-        supabase.from('offer_inbox').select('clave,oferta,prioridad,preferida,puntuada_en')
-            .order('recibida_en', { ascending: false }).limit(200),
+        supabase.from('offer_inbox').select('clave,oferta,prioridad,preferida,recibida_en,puntuada_en')
+            .order('recibida_en', { ascending: false }).limit(500),
         supabase.from('offers').select('url_oferta,empresa,titulo_puesto,fuente,ubicacion,modalidad,fecha_scrape,fecha_publicacion,experiencia_requerida,estado_candidatura')
             .order('created_at', { ascending: false }).limit(500),
         pendientesBandeja(0),

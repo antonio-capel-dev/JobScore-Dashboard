@@ -134,10 +134,41 @@ export interface DecisionOferta {
     evidencia: string | null;
 }
 
+export type EstadoCaptacion =
+    | 'fallo'
+    | 'no_se_ejecuto'
+    | 'sin_datos_origen'
+    | 'sin_novedades'
+    | 'con_novedades';
+
+export type EstadoScraper = 'ejecutado' | 'fallo' | 'sin_datos_scraper';
+
+export interface ResumenPortal7d {
+    portal: string;
+    etiqueta: string;
+    estado: EstadoCaptacion;
+    estadoScraper: EstadoScraper;
+    tipoUltimaCorrecta: 'importacion_csv' | 'scraper' | null;
+    ultimaCorrectaEn: string | null;
+    ultimoFalloEn: string | null;
+    errorUltimoFallo: string | null;
+    recibidas: number | null;
+    nuevas: number | null;
+    duplicadas: number | null;
+    descartadasPrefiltro: number | null;
+    pendientes: number;
+    decisiones: {
+        postular: number;
+        aclarar: number;
+        descartar: number;
+    };
+}
+
 export interface BandejaDecisiones {
     prioritarias: DecisionOferta[];
     descartes: DecisionOferta[];
     pendientes: number;
+    captacion: ResumenPortal7d[];
 }
 
 export async function fetchDecisionInbox(token: string, signal?: AbortSignal): Promise<BandejaDecisiones> {
