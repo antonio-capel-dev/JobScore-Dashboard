@@ -33,6 +33,7 @@ export function DecisionInbox({ token, revision }: { token: string; revision: nu
         return () => controlador.abort();
     }, [token, revision, intento]);
     const datos = estado.datos;
+    const paraPostular = datos?.prioritarias.filter(f => f.accion === 'postular') ?? [];
     return (
         <section className="rounded-md border border-border bg-surface px-4 py-3" aria-labelledby="bandeja-titulo">
             <div className="flex flex-wrap items-center justify-between gap-2">
@@ -45,9 +46,9 @@ export function DecisionInbox({ token, revision }: { token: string; revision: nu
             {datos && (
                 <>
                     <p className="mt-2 text-xs text-ink-muted">{datos.pendientes} pendientes de puntuación</p>
-                    {datos.prioritarias.length ? (
-                        <ul className="divide-y divide-border">{datos.prioritarias.map(fila => <FilaDecision key={fila.clave} fila={fila} />)}</ul>
-                    ) : <p className="mt-2 text-xs">No hay vacantes recientes pendientes de revisar.</p>}
+                    {paraPostular.length ? (
+                        <ul className="divide-y divide-border">{paraPostular.map(fila => <FilaDecision key={fila.clave} fila={fila} />)}</ul>
+                    ) : <p className="mt-2 text-xs">No hay vacantes listas para postular directamente.</p>}
                     {datos.descartes.length > 0 && (
                         <details className="mt-2 text-xs">
                             <summary className="cursor-pointer">Ver descartes recientes ({datos.descartes.length})</summary>
