@@ -12,11 +12,20 @@ import {
     type EstadoCandidatura,
     type ManualOfferInput,
 } from "../db/offers.repository";
-import { procesarFuente, ejecutarPipelineCompleto, capturarOfertas, puntuarBandeja } from "../services/pipeline.service";
+import {
+    procesarFuente,
+    ejecutarPipelineCompleto,
+    capturarOfertas,
+    puntuarBandeja,
+    construirRegistrosIngesta,
+    registrarIngestaSegura,
+} from "../services/pipeline.service";
 import { leerEntradasDecision } from "../db/offerInbox.repository";
+import { leerIngestasRecientes } from "../db/ingestionRuns.repository";
 import { construirBandeja } from "../services/decisionOferta.service";
+import { construirResumenCaptacion, normalizarNombrePortal } from "../services/captacionPortales.service";
 import { claveUrlOferta } from "../services/offerCleaning.service";
-import { parseOffersCsvFromText, type ParsedOffer } from "../services/csvImport.service";
+import { analizarCsvDesdeTexto, type AnalisisCsv, type ParsedOffer } from "../services/csvImport.service";
 import { scoreOffer, type ScoringResult } from "../services/scoring.service";
 import { identificarSolicitante, type Solicitante } from "../middleware/auth";
 import { vistaPublica } from "../services/offerVisibility";
@@ -127,25 +136,52 @@ export async function importOffers(req: Request, res: Response) {
 }
 
 export async function uploadOffersCsv(req: Request, res: Response) {
-    const { csvText } = req.body;
+    const { csvText, portal } = req.body;
+    const portalDeclarado = normalizarNombrePortal(typeof portal === 'string' ? portal : null);
     if (!csvText || typeof csvText !== 'string' || !csvText.trim()) {
         return res.status(400).json({ error: "El contenido del archivo CSV es obligatorio" });
     }
 
-    let ofertasFiltradas: ParsedOffer[];
+    let analisis: AnalisisCsv;
     try {
-        ofertasFiltradas = parseOffersCsvFromText(csvText);
+        analisis = analizarCsvDesdeTexto(csvText);
     } catch {
+        await registrarIngestaSegura([{
+            portal: portalDeclarado ?? 'csv',
+            origen: 'importacion_csv',
+            estado: 'fallo',
+            recibidas: null,
+            nuevas: null,
+            duplicadas: null,
+            descartadas_prefiltro: null,
+            error_resumen: 'El CSV no se pudo leer.',
+        }]);
         return res.status(400).json({ error: 'El CSV no se pudo leer.' });
     }
+
+    const ofertasFiltradas = analisis.ofertas;
     let lote: Awaited<ReturnType<typeof capturarOfertas>>;
     try {
         // El 202 solo confirma un lote que ya se guardó, no una tarea en memoria.
         lote = await capturarOfertas(ofertasFiltradas);
     } catch (error) {
         console.error('[Upload] No se pudo guardar la captura:', error);
+        const portalesFallidos = Object.keys(analisis.porPortal);
+        const objetivos = portalesFallidos.length ? portalesFallidos : [portalDeclarado ?? 'csv'];
+        await registrarIngestaSegura(objetivos.map(p => ({
+            portal: p,
+            origen: 'importacion_csv',
+            estado: 'fallo',
+            recibidas: null,
+            nuevas: null,
+            duplicadas: null,
+            descartadas_prefiltro: null,
+            error_resumen: 'No se pudo guardar la captura en base de datos.',
+        })));
         return res.status(503).json({ error: 'No se confirmó la captura. Puedes volver a subir el CSV sin duplicar registros.' });
     }
+
+    await registrarIngestaSegura(construirRegistrosIngesta('importacion_csv', analisis, lote, portalDeclarado ?? 'csv'));
 
     const jobId = randomUUID();
 
@@ -199,7 +235,10 @@ export async function uploadOffersCsv(req: Request, res: Response) {
 
 export async function getDecisionInbox(_req: Request, res: Response) {
     try {
-        const { capturas, ofertas, pendientes } = await leerEntradasDecision();
+        const [{ capturas, ofertas, pendientes }, ingestas] = await Promise.all([
+            leerEntradasDecision(),
+            leerIngestasRecientes(7),
+        ]);
         const evidencia = new Map(capturas.map(f => [f.clave, f]));
         const urls = new Set(ofertas.map(o => claveUrlOferta(o.url_oferta)));
         const entradas = [
@@ -211,7 +250,11 @@ export async function getDecisionInbox(_req: Request, res: Response) {
                 ...f.oferta, pendiente: f.puntuada_en === null,
             })),
         ];
-        return res.set('Cache-Control', 'private, no-store').json({ ...construirBandeja(entradas), pendientes });
+        return res.set('Cache-Control', 'private, no-store').json({
+            ...construirBandeja(entradas),
+            pendientes,
+            captacion: construirResumenCaptacion(ingestas, capturas),
+        });
     } catch (error) {
         console.error('[Bandeja] No se pudo cargar:', error);
         return res.status(503).json({ error: 'No se pudo cargar la bandeja. Inténtalo de nuevo.' });

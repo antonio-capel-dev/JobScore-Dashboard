@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { fetchDecisionInbox, type BandejaDecisiones, type DecisionOferta } from '../api/offers';
+import { CaptacionPortales } from './CaptacionPortales';
 
 const texto = { postular: 'Postular', aclarar: 'Aclarar', descartar: 'Descartar' };
 const tono = { postular: 'text-accent-ink', aclarar: 'text-warn-ink', descartar: 'text-ink-muted' };
@@ -53,6 +54,7 @@ export function DecisionInbox({ token, revision }: { token: string; revision: nu
                             <ul className="divide-y divide-border">{datos.descartes.map(fila => <FilaDecision key={fila.clave} fila={fila} />)}</ul>
                         </details>
                     )}
+                    <CaptacionPortales portales={datos.captacion ?? []} />
                 </>
             )}
         </section>

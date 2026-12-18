@@ -2,12 +2,14 @@ import fs from "node:fs";
 import path from "node:path";
 import { exec } from "node:child_process";
 import { promisify } from "node:util";
-import { ParsedOffer, parseOffersCsv, parseOffersCsvFromText } from "./csvImport.service";
+import { AnalisisCsv, analizarCsv, ParsedOffer, parseOffersCsvFromText } from "./csvImport.service";
 import { claveDeduplicacion, claveUrlOferta, esFuenteInfoJobs, limpiarOferta } from "./offerCleaning.service";
 import { scoreOffer, ScoringResult, LimiteProveedorError, extraerAnosExperienciaMinimos } from "./scoring.service";
 import { sendOfferNotification } from "./telegram.service";
 import { existeOfertaPorUrl, guardarOferta, obtenerOfertasExistentesClaves, obtenerPuestosRecientes } from "../db/offers.repository";
 import { guardarEnBandeja, marcarPuntuada, pendientesBandeja } from "../db/offerInbox.repository";
+import { registrarIngestas, type OrigenIngesta, type RegistroIngesta } from "../db/ingestionRuns.repository";
+import { normalizarPortal } from "./captacionPortales.service";
 import { RegistroDePuestos, aplicarTopeSinDescripcion } from "./normalizacion.service";
 
 const execAsync = promisify(exec);
@@ -108,16 +110,24 @@ export async function ejecutarScraperPython(): Promise<{ success: boolean; outpu
     }
 }
 
-interface LoteCapturado {
+export interface LoteCapturado {
     total: number;
     capturadas: number;
     omitidas: number;
     duplicates: number;
     nuevas: Set<string>;
+    porPortal: Record<string, { nuevas: number; duplicadas: number }>;
+}
+
+function sumarPortalLote(
+    mapa: Record<string, { nuevas: number; duplicadas: number }>,
+    portal: string,
+) {
+    return (mapa[portal] ??= { nuevas: 0, duplicadas: 0 });
 }
 
 export async function capturarOfertas(ofertas: ParsedOffer[]): Promise<LoteCapturado> {
-    if (!ofertas.length) return { total: 0, capturadas: 0, omitidas: 0, duplicates: 0, nuevas: new Set() };
+    if (!ofertas.length) return { total: 0, capturadas: 0, omitidas: 0, duplicates: 0, nuevas: new Set(), porPortal: {} };
     let omitidas = 0;
 
     // Precarga en una sola consulta las URLs y claves (empresa + título normalizado) ya guardadas
@@ -142,24 +152,29 @@ export async function capturarOfertas(ofertas: ParsedOffer[]): Promise<LoteCaptu
     const nuevas: ParsedOffer[] = [];
     const urlsVistas = new Set<string>();
     const clavesVistas = new Set<string>();
+    const porPortal: Record<string, { nuevas: number; duplicadas: number }> = {};
 
     for (const rawOffer of ofertas) {
         const offer = limpiarOferta(rawOffer);
+        const portal = normalizarPortal(offer);
 
         const urlClave = claveUrlOferta(offer.url_oferta);
         if (urlsVistas.has(urlClave) || urlsGuardadas.has(urlClave)) {
             omitidas++;
+            sumarPortalLote(porPortal, portal).duplicadas++;
             continue;
         }
 
         const clave = claveDeduplicacion(offer.empresa, offer.titulo_puesto, offer.ubicacion, offer.fuente);
         if (clave && (clavesVistas.has(clave) || clavesGuardadas.has(clave))) {
             omitidas++;
+            sumarPortalLote(porPortal, portal).duplicadas++;
             continue;
         }
 
         if (await existeOfertaPorUrl(offer.url_oferta)) {
             omitidas++;
+            sumarPortalLote(porPortal, portal).duplicadas++;
             continue;
         }
 
@@ -167,6 +182,7 @@ export async function capturarOfertas(ofertas: ParsedOffer[]): Promise<LoteCaptu
         if (puestosVistos.contiene(offer.titulo_puesto, offer.empresa)) {
             omitidas++;
             duplicadasEntrePortales++;
+            sumarPortalLote(porPortal, portal).duplicadas++;
             continue;
         }
 
@@ -176,20 +192,81 @@ export async function capturarOfertas(ofertas: ParsedOffer[]): Promise<LoteCaptu
         nuevas.push(offer);
     }
 
-    const filas = nuevas.map(offer => ({
-        clave: claveUrlOferta(offer.url_oferta),
-        oferta: { ...offer, description: offer.description?.slice(0, 20_000) },
-        prioridad: prioridadOferta(offer),
-        preferida: esFuenteInfoJobs(offer),
-    }));
-    const capturadas = await guardarEnBandeja(filas);
+    const filasPorPortal = new Map<string, Array<{
+        clave: string;
+        oferta: ParsedOffer;
+        prioridad: number;
+        preferida: boolean;
+    }>>();
+    for (const offer of nuevas) {
+        const portal = normalizarPortal(offer);
+        const grupo = filasPorPortal.get(portal) ?? [];
+        grupo.push({
+            clave: claveUrlOferta(offer.url_oferta),
+            oferta: { ...offer, description: offer.description?.slice(0, 20_000) },
+            prioridad: prioridadOferta(offer),
+            preferida: esFuenteInfoJobs(offer),
+        });
+        filasPorPortal.set(portal, grupo);
+    }
+
+    let capturadas = 0;
+    const clavesNuevas = new Set<string>();
+    for (const [portal, filas] of filasPorPortal) {
+        const insertadas = await guardarEnBandeja(filas);
+        capturadas += insertadas;
+        const contadores = sumarPortalLote(porPortal, portal);
+        contadores.nuevas += insertadas;
+        contadores.duplicadas += filas.length - insertadas;
+        for (const f of filas) clavesNuevas.add(f.clave);
+    }
+
     return {
         total: ofertas.length,
         capturadas,
-        omitidas: omitidas + filas.length - capturadas,
+        omitidas: omitidas + nuevas.length - capturadas,
         duplicates: duplicadasEntrePortales,
-        nuevas: new Set(filas.map(f => f.clave)),
+        nuevas: clavesNuevas,
+        porPortal,
     };
+}
+
+export function construirRegistrosIngesta(
+    origen: OrigenIngesta,
+    analisis: AnalisisCsv,
+    lote: LoteCapturado,
+    portalPorDefecto?: string | null,
+): RegistroIngesta[] {
+    const portales = new Set<string>([
+        ...Object.keys(analisis.porPortal),
+        ...Object.keys(lote.porPortal),
+    ]);
+    if (!portales.size && portalPorDefecto) portales.add(portalPorDefecto);
+
+    return [...portales].map((portal) => {
+        const parseo = analisis.porPortal[portal];
+        const captura = lote.porPortal[portal];
+        const nuevas = captura?.nuevas ?? 0;
+        const duplicadas = (parseo?.duplicadasLote ?? 0) + (captura?.duplicadas ?? 0);
+        const descartadas = parseo?.descartadasPrefiltro ?? 0;
+        return {
+            portal,
+            origen,
+            estado: 'ok',
+            recibidas: parseo?.recibidas ?? (nuevas + duplicadas + descartadas),
+            nuevas,
+            duplicadas,
+            descartadas_prefiltro: descartadas,
+        };
+    });
+}
+
+export async function registrarIngestaSegura(registros: RegistroIngesta[]): Promise<void> {
+    try {
+        await registrarIngestas(registros);
+    } catch (error) {
+        console.error('[Ingesta] No se pudo guardar la auditoría de ejecución:', error);
+    }
 }
 
 let puntuacionEnCurso: Promise<unknown> = Promise.resolve();
@@ -274,14 +351,40 @@ export async function procesarOfertas(ofertas: ParsedOffer[]): Promise<ProcessSo
 export async function procesarFuente(fuente: 'adzuna' | 'tecnoempleo', limit?: number): Promise<ProcessSourceResult> {
     const ruta = obtenerRutaCsv(fuente);
     if (!ruta || !fs.existsSync(ruta)) {
-        throw new Error(`Archivo CSV no encontrado para ${fuente} en la ruta esperada: ${ruta}`);
+        const mensaje = `Archivo CSV no encontrado para ${fuente} en la ruta esperada: ${ruta}`;
+        await registrarIngestaSegura([{
+            portal: fuente,
+            origen: 'scraper',
+            estado: 'fallo',
+            recibidas: null,
+            nuevas: null,
+            duplicadas: null,
+            descartadas_prefiltro: null,
+            error_resumen: mensaje.slice(0, 240),
+        }]);
+        throw new Error(mensaje);
     }
 
     console.log(`[Pipeline] Procesando ${fuente} desde archivo: ${ruta}`);
-    const ofertasCsv = parseOffersCsv(ruta);
-    const ofertasAProcesar = limit ? ofertasCsv.slice(0, limit) : ofertasCsv;
-    return procesarOfertas(ofertasAProcesar);
-
+    try {
+        const analisis = analizarCsv(ruta);
+        const ofertasAProcesar = limit ? analisis.ofertas.slice(0, limit) : analisis.ofertas;
+        const lote = await capturarOfertas(ofertasAProcesar);
+        await registrarIngestaSegura(construirRegistrosIngesta('scraper', analisis, lote, fuente));
+        return puntuarBandeja(lote);
+    } catch (error) {
+        await registrarIngestaSegura([{
+            portal: fuente,
+            origen: 'scraper',
+            estado: 'fallo',
+            recibidas: null,
+            nuevas: null,
+            duplicadas: null,
+            descartadas_prefiltro: null,
+            error_resumen: (error instanceof Error ? error.message : String(error)).slice(0, 240),
+        }]);
+        throw error;
+    }
 }
 
 export async function ejecutarPipelineCompleto() {
