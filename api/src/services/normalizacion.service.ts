@@ -66,6 +66,72 @@ const CIUDADES: Record<string, string> = {
     porto: 'Oporto',
 };
 
+const SLUGS_INFOJOBS: Record<string, string> = {
+    malaga: 'Málaga',
+    barcelona: 'Barcelona',
+    madrid: 'Madrid',
+    valencia: 'Valencia',
+    sevilla: 'Sevilla',
+    bilbao: 'Bilbao',
+    zaragoza: 'Zaragoza',
+    alicante: 'Alicante',
+    'a-coruna': 'A Coruña',
+    almeria: 'Almería',
+    avila: 'Ávila',
+    caceres: 'Cáceres',
+    cadiz: 'Cádiz',
+    'castellon-de-la-plana': 'Castellón',
+    cordoba: 'Córdoba',
+    'donostia-san-sebastian': 'San Sebastián',
+    'san-sebastian-donostia': 'San Sebastián',
+    gijon: 'Gijón',
+    granada: 'Granada',
+    huelva: 'Huelva',
+    jaen: 'Jaén',
+    leon: 'León',
+    lleida: 'Lleida',
+    logrono: 'Logroño',
+    merida: 'Mérida',
+    murcia: 'Murcia',
+    oviedo: 'Oviedo',
+    palma: 'Palma',
+    'palma-de-mallorca': 'Palma',
+    pamplona: 'Pamplona',
+    santander: 'Santander',
+    valladolid: 'Valladolid',
+    vigo: 'Vigo',
+    'vitoria-gasteiz': 'Vitoria-Gasteiz',
+    benalmadena: 'Benalmádena',
+    'rincon-de-la-victoria': 'Rincón de la Victoria',
+    'alhaurin-de-la-torre': 'Alhaurín de la Torre',
+    'sant-cugat-del-valles': 'Sant Cugat del Vallès',
+};
+
+const PARTICULAS_MUNICIPIO = new Set(['de', 'del', 'la', 'las', 'los', 'el', 'en', 'i']);
+
+function formatearSlugMunicipio(slug: string): string {
+    if (SLUGS_INFOJOBS[slug]) return SLUGS_INFOJOBS[slug];
+    return slug
+        .split('-')
+        .filter(Boolean)
+        .map((p, idx) => (idx > 0 && PARTICULAS_MUNICIPIO.has(p) ? p : p[0].toUpperCase() + p.slice(1)))
+        .join(' ');
+}
+
+/** InfoJobs codifica el municipio oficial en `/<municipio>/<puesto>/of-i<hex>`. */
+export function ubicacionDesdeUrl(url: string): { ubicacion: string; modalidad?: 'remoto' } | null {
+    try {
+        const { hostname, pathname } = new URL(url);
+        if (!/^(?:[a-z0-9-]+\.)*infojobs\.net$/i.test(hostname)) return null;
+        const slug = pathname.match(/^\/([a-z0-9-]+)\/[^/]+\/of-i[a-f0-9]{16,40}\/?$/i)?.[1]?.toLowerCase();
+        if (!slug) return null;
+        if (slug === 'teletrabajo') return { ubicacion: '100% remoto', modalidad: 'remoto' };
+        return { ubicacion: formatearSlugMunicipio(slug) };
+    } catch {
+        return null;
+    }
+}
+
 /** Ciudad que nombra el título si no es Málaga; null si no nombra ninguna o si también nombra Málaga. */
 export function ciudadDesdeTitulo(titulo: string): string | null {
     const t = normalizarTexto(titulo);
@@ -76,9 +142,22 @@ export function ciudadDesdeTitulo(titulo: string): string | null {
     return null;
 }
 
+const PATRON_ZONA_MALAGA = /\b(malaga|campanillas|torremolinos|benalmadena|rincon de la victoria|alhaurin de la torre)\b/;
+const PATRON_CIUDAD_DESCRIPCION = new RegExp(
+    `\\b(?:trabajo presencial|presencialmente|modalidad presencial|puesto presencial|oficinas?(?: centrales)?|centro de trabajo) en (?:el centro de )?(${Object.keys(CIUDADES).join('|')})\\b`,
+);
+
+export function ciudadDesdeDescripcion(descripcion?: string): string | null {
+    if (!descripcion) return null;
+    const t = normalizarTexto(descripcion.slice(0, 10_000));
+    if (!t || PATRON_ZONA_MALAGA.test(t)) return null;
+    const clave = t.match(PATRON_CIUDAD_DESCRIPCION)?.[1];
+    return clave ? CIUDADES[clave] ?? null : null;
+}
+
 /**
- * Corrige una oferta con lo que dice su propio título. Devuelve null si no es una oferta de empleo
- * (un nombre de persona como título) para que se descarte sin llamar al modelo.
+ * Corrige una oferta con lo que dicen su URL canónica, su título o su descripción.
+ * Devuelve null si no es una oferta de empleo (un nombre de persona como título).
  */
 export function normalizarOferta(offer: ParsedOffer): ParsedOffer | null {
     if (pareceNombreDePersona(offer.titulo_puesto)) return null;
@@ -90,10 +169,15 @@ export function normalizarOferta(offer: ParsedOffer): ParsedOffer | null {
         corregida.empresa = 'No indicada';
     }
 
-    const modalidad = modalidadDesdeTitulo(offer.titulo_puesto);
-    if (modalidad) corregida.modalidad = modalidad;
+    const desdeUrl = ubicacionDesdeUrl(offer.url_oferta);
+    const modalidadTitulo = modalidadDesdeTitulo(offer.titulo_puesto);
+    if (modalidadTitulo) {
+        corregida.modalidad = modalidadTitulo;
+    } else if (desdeUrl?.modalidad) {
+        corregida.modalidad = desdeUrl.modalidad;
+    }
 
-    const ciudad = ciudadDesdeTitulo(offer.titulo_puesto);
+    const ciudad = desdeUrl?.ubicacion ?? ciudadDesdeTitulo(offer.titulo_puesto) ?? ciudadDesdeDescripcion(offer.description);
     if (ciudad) corregida.ubicacion = ciudad;
 
     return corregida;

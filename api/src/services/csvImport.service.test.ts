@@ -294,6 +294,14 @@ describe('csvImport.service', () => {
             expect(parseOffersCsvFromText(csv)).toHaveLength(0);
         });
 
+        it('descarta en prefiltro una presencial etiquetada como Málaga cuyo enlace de InfoJobs es de Barcelona', () => {
+            const csv = [
+                'fecha_scrape,fecha_publicacion,fuente,empresa,titulo_puesto,categoria,ubicacion,modalidad,url_oferta,description',
+                '2026-12-18,2026-12-18,InfoJobs,Desarrollador/a,Desarrollador/a,IA,Málaga,presencial,https://www.infojobs.net/barcelona/desarrollador/of-i4c41bd8d5b4dcd88f1f3265ff2cb7b,"Trabajo presencial en Barcelona - oficinas centrales."',
+            ].join('\n');
+            expect(parseOffersCsvFromText(csv)).toHaveLength(0);
+        });
+
         it('pasa a remoto una oferta presencial cuyo título dice REMOTO', () => {
             const csv = [cabecera, fila('METRICA', 'Ingeniero/a de Software para sistemas críticos. REMOTO', 'presencial', 'https://x/2')].join('\n');
             const [oferta] = parseOffersCsvFromText(csv);

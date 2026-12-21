@@ -4,6 +4,8 @@ import {
     pareceNombreDePersona,
     modalidadDesdeTitulo,
     ciudadDesdeTitulo,
+    ciudadDesdeDescripcion,
+    ubicacionDesdeUrl,
     normalizarOferta,
     aplicarTopeSinDescripcion,
     RegistroDePuestos,
@@ -83,6 +85,23 @@ describe('normalizacion.service', () => {
         });
     });
 
+    describe('ubicacionDesdeUrl y ciudadDesdeDescripcion', () => {
+        it('extrae la provincia o municipio real desde la URL canónica de InfoJobs (IDs de 30 o 32 hex)', () => {
+            expect(ubicacionDesdeUrl('https://www.infojobs.net/barcelona/desarrollador/of-i4c41bd8d5b4dcd88f1f3265ff2cb7b'))
+                .toEqual({ ubicacion: 'Barcelona' });
+            expect(ubicacionDesdeUrl('https://www.infojobs.net/las-rozas-de-madrid/python-dev/of-i' + 'a'.repeat(32)))
+                .toEqual({ ubicacion: 'Las Rozas de Madrid' });
+            expect(ubicacionDesdeUrl('https://www.infojobs.net/teletrabajo/data-engineer/of-i' + 'b'.repeat(32)))
+                .toEqual({ ubicacion: '100% remoto', modalidad: 'remoto' });
+        });
+
+        it('detecta trabajo presencial en otra ciudad desde la descripción solo si no menciona Málaga', () => {
+            expect(ciudadDesdeDescripcion('Jornada completa. Trabajo presencial en Barcelona - oficinas centrales.'))
+                .toBe('Barcelona');
+            expect(ciudadDesdeDescripcion('Oficinas centrales en Madrid y sede en Málaga.')).toBeNull();
+        });
+    });
+
     describe('normalizarOferta', () => {
         it('descarta un nombre de persona como título', () => {
             expect(normalizarOferta({ ...base, titulo_puesto: 'José Carlos Díaz Torres', empresa: 'Confidencial' })).toBeNull();
@@ -98,6 +117,19 @@ describe('normalizacion.service', () => {
             expect(corregida?.ubicacion).toBe('Barcelona');
             expect(corregida?.modalidad).toBe('hibrido');
             expect(corregida?.empresa).toBe('Empresa');
+        });
+
+        it('sobrescribe un "Málaga" falso del CSV cuando la URL de InfoJobs es de Barcelona', () => {
+            const corregida = normalizarOferta({
+                ...base,
+                fuente: 'InfoJobs',
+                titulo_puesto: 'Desarrollador/a',
+                ubicacion: 'Málaga',
+                modalidad: 'presencial',
+                url_oferta: 'https://www.infojobs.net/barcelona/desarrollador/of-i4c41bd8d5b4dcd88f1f3265ff2cb7b',
+            });
+            expect(corregida?.ubicacion).toBe('Barcelona');
+            expect(corregida?.modalidad).toBe('presencial');
         });
     });
 
