@@ -5,6 +5,7 @@ import type {
     ModalidadFiltro,
     OrdenOfertas,
     ScoreFiltro,
+    ZonaFiltro,
 } from '../hooks/useFiltrosOfertas';
 
 interface FilterBarProps {
@@ -12,6 +13,8 @@ interface FilterBarProps {
     onBusquedaChange: (valor: string) => void;
     modalidadSeleccionada: ModalidadFiltro;
     onModalidadChange: (valor: ModalidadFiltro) => void;
+    zonaSeleccionada: ZonaFiltro;
+    onZonaChange: (valor: ZonaFiltro) => void;
     scoreMinimo: ScoreFiltro;
     onScoreMinimoChange: (valor: ScoreFiltro) => void;
     fuenteSeleccionada: string;
@@ -50,6 +53,8 @@ export function FilterBar({
     onBusquedaChange,
     modalidadSeleccionada,
     onModalidadChange,
+    zonaSeleccionada,
+    onZonaChange,
     scoreMinimo,
     onScoreMinimoChange,
     fuenteSeleccionada,
@@ -133,6 +138,24 @@ export function FilterBar({
                 </div>
             </div>
 
+            {/* Zona */}
+            <div className="flex flex-col gap-1 sm:flex-row sm:items-center">
+                <label htmlFor="filtro-zona" className="text-xs text-ink-muted md:sr-only">
+                    Zona
+                </label>
+                <select
+                    id="filtro-zona"
+                    aria-label="Zona"
+                    value={zonaSeleccionada}
+                    onChange={(e) => onZonaChange(e.target.value as ZonaFiltro)}
+                    className={CLASES_SELECT}
+                >
+                    <option value="todas">Todas las zonas</option>
+                    <option value="malaga">Solo Málaga</option>
+                    <option value="remoto">Remoto fuera de Málaga</option>
+                </select>
+            </div>
+
             {/* Fuente */}
             <div className="flex flex-col gap-1 sm:flex-row sm:items-center">
                 <label htmlFor="filtro-fuente" className="text-xs text-ink-muted md:sr-only">
@@ -190,6 +213,7 @@ export function FilterBar({
                     onChange={(e) => onOrdenChange(e.target.value as OrdenOfertas)}
                     className={CLASES_SELECT}
                 >
+                    <option value="malaga">Orden: Málaga primero</option>
                     <option value="score">Orden: mayor score</option>
                     <option value="recientes">Orden: más recientes</option>
                     <option value="antiguas">Orden: más antiguas</option>

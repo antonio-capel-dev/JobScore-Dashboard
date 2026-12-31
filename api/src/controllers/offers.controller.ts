@@ -29,6 +29,7 @@ import { analizarCsvDesdeTexto, type AnalisisCsv, type ParsedOffer } from "../se
 import { scoreOffer, type ScoringResult } from "../services/scoring.service";
 import { identificarSolicitante, type Solicitante } from "../middleware/auth";
 import { vistaPublica } from "../services/offerVisibility";
+import { ordenarYFiltrarListado, type FiltroListado } from "../services/zona.service";
 import { generarKitCandidatura, MAX_DESCRIPCION } from "../services/kitCandidatura.service";
 import { LimiteProveedorError } from "../services/scoring.service";
 
@@ -336,6 +337,17 @@ export async function purgeLowScoreOffers(req: Request, res: Response) {
     }
 }
 
+/** Filtros opcionales de lectura: ?zona=malaga|remoto|otra&dias=14&limite=25. Un valor no válido se ignora. */
+export function leerFiltroListado(query: Request['query'] = {}): FiltroListado {
+    const entero = (valor: unknown) => typeof valor === 'string' && /^[1-9]\d{0,3}$/.test(valor) ? Number(valor) : undefined;
+    const { zona } = query;
+    return {
+        zona: zona === 'malaga' || zona === 'remoto' || zona === 'otra' ? zona : undefined,
+        dias: entero(query.dias),
+        limite: entero(query.limite),
+    };
+}
+
 export async function getOffers(req: Request, res: Response) {
     const [data, solicitante] = await Promise.all([
         obtenerOfertas(),
@@ -343,9 +355,10 @@ export async function getOffers(req: Request, res: Response) {
         identificarSolicitante(req).catch((): Solicitante => 'anonimo'),
     ]);
 
+    const ofertas = ordenarYFiltrarListado(data, leerFiltroListado(req.query));
     // La respuesta cambia según las credenciales: que ninguna caché mezcle la vista pública con la privada
     res.setHeader('Vary', 'Authorization, x-api-key');
-    res.json(solicitante === 'propietario' ? data : data.map(vistaPublica));
+    res.json(solicitante === 'propietario' ? ofertas : ofertas.map(vistaPublica));
 }
 
 export async function updateOfferStatus(req: Request, res: Response) {

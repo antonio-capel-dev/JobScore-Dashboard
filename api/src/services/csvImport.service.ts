@@ -4,6 +4,9 @@ import { deduplicarOfertas, esFuenteInfoJobs, limpiarOferta } from './offerClean
 import { modalidadDesdeTitulo, normalizarOferta } from './normalizacion.service';
 import { extraerAnosExperienciaMinimos } from './scoring.service';
 import { normalizarPortal } from './captacionPortales.service';
+import { estaEnZonaPresencial } from './zonaPresencial';
+
+export { estaEnZonaPresencial };
 
 export interface ParsedOffer {
     fecha_scrape: string;
@@ -149,27 +152,6 @@ export function esUrlDeOfertaValida(url: string): boolean {
         return false;
     }
     return !PATRONES_URL_NO_OFERTA.some(patron => patron.test(url));
-}
-
-// Zona donde Antonio puede ir presencial o en híbrido: Málaga capital y alrededores con buena conexión
-const ZONA_PRESENCIAL = [
-    'malaga',
-    'málaga',
-    'campanillas',
-    'parque tecnológico',
-    'parque tecnologico',
-    'torremolinos',
-    'benalmádena',
-    'benalmadena',
-    'rincón de la victoria',
-    'rincon de la victoria',
-    'alhaurín de la torre',
-    'alhaurin de la torre',
-];
-
-export function estaEnZonaPresencial(ubicacion: string): boolean {
-    const texto = (ubicacion || '').toLowerCase();
-    return ZONA_PRESENCIAL.some(lugar => texto.includes(lugar));
 }
 
 // Filtro pre-scoring: descarta ofertas no viables antes de llamar al LLM

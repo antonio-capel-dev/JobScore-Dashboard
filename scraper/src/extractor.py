@@ -41,6 +41,8 @@ BUSQUEDAS = {
 BUSQUEDAS_MALAGA = (
     "junior python", "data engineer junior", "practicas datos",
     "automatizacion junior", "inteligencia artificial junior",
+    "desarrollador python", "analista datos", "integraciones API",
+    "inteligencia artificial", "junior full stack IA",
 )
 
 
@@ -110,11 +112,11 @@ def extraer_todas():
     if not APP_ID or not APP_KEY:
         raise AdzunaError("Configura ADZUNA_APP_ID y ADZUNA_APP_KEY antes de ejecutar.")
     unicas = {}
-    # Cinco primeras páginas de Málaga sustituyen cinco segundas páginas nacionales:
-    # conservamos un máximo de 40 peticiones por ejecución.
-    consultas = [(termino, "IA", 1, "Málaga") for termino in BUSQUEDAS_MALAGA]
+    # Málaga primero: la mitad del presupuesto (10 consultas x 2 páginas) y una sola página
+    # nacional por consulta. Se mantiene el máximo de 40 peticiones por ejecución.
+    consultas = [(termino, "IA", 2, "Málaga") for termino in BUSQUEDAS_MALAGA]
     consultas += [
-        (termino, categoria, 1 if termino in BUSQUEDAS_MALAGA else 2, None)
+        (termino, categoria, 1, None)
         for categoria, terminos in BUSQUEDAS.items() for termino in terminos
     ]
     for termino, categoria, paginas, donde in consultas:

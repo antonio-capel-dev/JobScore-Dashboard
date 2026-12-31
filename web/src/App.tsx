@@ -134,6 +134,8 @@ function App() {
                 onBusquedaChange={filtros.setBusquedaTexto}
                 modalidadSeleccionada={filtros.modalidadSeleccionada}
                 onModalidadChange={filtros.setModalidadSeleccionada}
+                zonaSeleccionada={filtros.zonaSeleccionada}
+                onZonaChange={filtros.setZonaSeleccionada}
                 scoreMinimo={filtros.scoreMinimo}
                 onScoreMinimoChange={filtros.setScoreMinimo}
                 fuenteSeleccionada={filtros.fuenteSeleccionada}

@@ -1,6 +1,7 @@
 import type { ParsedOffer } from './csvImport.service';
 import { estaEnZonaPresencial, esTecnologiaFueraDeAlcance } from './csvImport.service';
 import { extraerAnosExperienciaMinimos } from './scoring.service';
+import { RANGO_ZONA, zonaDeOferta } from './zona.service';
 import { claveUrlOferta, esFuenteInfoJobs } from './offerCleaning.service';
 
 export type AccionOferta = 'postular' | 'aclarar' | 'descartar';
@@ -109,10 +110,11 @@ export function construirBandeja(entradas: EntradaDecision[], ahora = Date.now()
         return [{
             clave, puesto: o.titulo_puesto, empresa: o.empresa, fuente: o.fuente,
             url: o.url_oferta, fecha: o.fecha_publicacion, pendiente: !!o.pendiente,
-            infojobs: esFuenteInfoJobs(o), relevante: OBJETIVO.test(o.titulo_puesto),
+            zona: zonaDeOferta(o), infojobs: esFuenteInfoJobs(o), relevante: OBJETIVO.test(o.titulo_puesto),
             ...decision,
         }];
-    }).sort((a, b) => rango[a.accion] - rango[b.accion] || Number(b.relevante) - Number(a.relevante) ||
+    }).sort((a, b) => rango[a.accion] - rango[b.accion] ||
+        RANGO_ZONA[a.zona] - RANGO_ZONA[b.zona] || Number(b.relevante) - Number(a.relevante) ||
         Number(b.infojobs) - Number(a.infojobs) || (b.fecha || '').localeCompare(a.fecha || ''));
     return {
         prioritarias: filas.filter(f => f.accion !== 'descartar').slice(0, 8),

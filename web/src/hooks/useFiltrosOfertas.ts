@@ -1,20 +1,23 @@
 import { useMemo, useState } from 'react';
 import type { Offer } from '../types/offer';
 import { estaEnVentanaPublica, puntuadaConPerfilAnterior } from '../utils/vistaPublica';
+import { RANGO_ZONA, zonaDeOferta } from '../utils/zona';
 
 export type ModalidadFiltro = 'todas' | 'remoto' | 'hibrido' | 'presencial';
 export type ScoreFiltro = 0 | 60 | 75;
-export type OrdenOfertas = 'score' | 'recientes' | 'antiguas';
+export type ZonaFiltro = 'todas' | 'malaga' | 'remoto';
+export type OrdenOfertas = 'malaga' | 'score' | 'recientes' | 'antiguas';
 export type EstadoFiltro = 'todos' | 'sin_postular' | 'enviada' | 'respuesta' | 'entrevista' | 'oferta' | 'descartada';
 
 export function useFiltrosOfertas(todasLasOfertas: Offer[], puedeEditar: boolean) {
     const [verHistorico, setVerHistorico] = useState(false);
     const [busquedaTexto, setBusquedaTexto] = useState('');
     const [modalidadSeleccionada, setModalidadSeleccionada] = useState<ModalidadFiltro>('todas');
+    const [zonaSeleccionada, setZonaSeleccionada] = useState<ZonaFiltro>('todas');
     const [scoreMinimo, setScoreMinimo] = useState<ScoreFiltro>(0);
     const [fuenteSeleccionada, setFuenteSeleccionada] = useState<string>('todas');
     const [estadoSeleccionado, setEstadoSeleccionado] = useState<EstadoFiltro>('todos');
-    // null = el visitante aún no ha elegido orden: público ve primero las mejores y propietario las más recientes
+    // null = aún no se ha elegido orden: Málaga primero
     const [ordenSeleccionado, setOrdenSeleccionado] = useState<OrdenOfertas | null>(null);
 
     const ofertasRecientes = useMemo(
@@ -34,7 +37,7 @@ export function useFiltrosOfertas(todasLasOfertas: Offer[], puedeEditar: boolean
     }, [ofertasBase]);
 
     const estadoEfectivo: EstadoFiltro = puedeEditar ? estadoSeleccionado : 'todos';
-    const ordenEfectivo: OrdenOfertas = ordenSeleccionado ?? (puedeEditar ? 'recientes' : 'score');
+    const ordenEfectivo: OrdenOfertas = ordenSeleccionado ?? 'malaga';
 
     const ofertasFiltradas = useMemo(() => {
         const q = busquedaTexto.toLowerCase().trim();
@@ -43,6 +46,8 @@ export function useFiltrosOfertas(todasLasOfertas: Offer[], puedeEditar: boolean
             const matchModalidad =
                 modalidadSeleccionada === 'todas' ||
                 (oferta.modalidad || '').toLowerCase() === modalidadSeleccionada;
+
+            const matchZona = zonaSeleccionada === 'todas' || zonaDeOferta(oferta) === zonaSeleccionada;
 
             const matchFuente =
                 fuenteSeleccionada === 'todas' ||
@@ -65,11 +70,18 @@ export function useFiltrosOfertas(todasLasOfertas: Offer[], puedeEditar: boolean
                 oferta.ubicacion.toLowerCase().includes(q) ||
                 (oferta.stack_tecnologico ?? []).some((t) => t.toLowerCase().includes(q));
 
-            return matchModalidad && matchFuente && matchScore && matchEstado && matchTexto;
+            return matchZona && matchModalidad && matchFuente && matchScore && matchEstado && matchTexto;
         });
 
         return filtradas.sort((a, b) => {
-            if (ordenEfectivo === 'score') {
+            if (ordenEfectivo === 'malaga') {
+                // Primero lo publicado en los últimos 30 días: una oferta local de hace meses ya no sirve
+                const recienteA = estaEnVentanaPublica(a);
+                if (recienteA !== estaEnVentanaPublica(b)) return recienteA ? -1 : 1;
+                const zona = RANGO_ZONA[zonaDeOferta(a)] - RANGO_ZONA[zonaDeOferta(b)];
+                if (zona !== 0) return zona;
+            }
+            if (ordenEfectivo === 'score' || ordenEfectivo === 'malaga') {
                 const anteriorA = puntuadaConPerfilAnterior(a);
                 const anteriorB = puntuadaConPerfilAnterior(b);
                 if (anteriorA !== anteriorB) return anteriorA ? 1 : -1;
@@ -90,6 +102,7 @@ export function useFiltrosOfertas(todasLasOfertas: Offer[], puedeEditar: boolean
         ofertasBase,
         busquedaTexto,
         modalidadSeleccionada,
+        zonaSeleccionada,
         fuenteSeleccionada,
         estadoEfectivo,
         scoreMinimo,
@@ -98,6 +111,7 @@ export function useFiltrosOfertas(todasLasOfertas: Offer[], puedeEditar: boolean
 
     const conteoFiltrosActivos =
         (modalidadSeleccionada !== 'todas' ? 1 : 0) +
+        (zonaSeleccionada !== 'todas' ? 1 : 0) +
         (scoreMinimo !== 0 ? 1 : 0) +
         (fuenteSeleccionada !== 'todas' ? 1 : 0) +
         (estadoEfectivo !== 'todos' ? 1 : 0);
@@ -107,6 +121,7 @@ export function useFiltrosOfertas(todasLasOfertas: Offer[], puedeEditar: boolean
     const restablecerFiltros = () => {
         setBusquedaTexto('');
         setModalidadSeleccionada('todas');
+        setZonaSeleccionada('todas');
         setScoreMinimo(0);
         setFuenteSeleccionada('todas');
         setEstadoSeleccionado('todos');
@@ -123,6 +138,8 @@ export function useFiltrosOfertas(todasLasOfertas: Offer[], puedeEditar: boolean
         setBusquedaTexto,
         modalidadSeleccionada,
         setModalidadSeleccionada,
+        zonaSeleccionada,
+        setZonaSeleccionada,
         scoreMinimo,
         setScoreMinimo,
         fuenteSeleccionada,

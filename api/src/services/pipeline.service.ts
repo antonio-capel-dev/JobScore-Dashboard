@@ -10,6 +10,7 @@ import { existeOfertaPorUrl, guardarOferta, obtenerOfertasExistentesClaves, obte
 import { guardarEnBandeja, marcarPuntuada, pendientesBandeja } from "../db/offerInbox.repository";
 import { registrarIngestas, type OrigenIngesta, type RegistroIngesta } from "../db/ingestionRuns.repository";
 import { normalizarPortal } from "./captacionPortales.service";
+import { zonaDeOferta } from "./zona.service";
 import { RegistroDePuestos, aplicarTopeSinDescripcion } from "./normalizacion.service";
 
 const execAsync = promisify(exec);
@@ -32,19 +33,23 @@ export interface ProcessSourceResult {
 
 const PALABRAS_PRIORITARIAS = /\b(python|data|datos|ia|ai|ml|llm|llms|rag|genai|machine learning|analyst|analista|bi|etl|automatizaci[oó]n|automation)\b/gi;
 
+// Por encima de cualquier coincidencia técnica: una oferta de Málaga nunca espera detrás de una remota
+const PRIORIDAD_MALAGA = 100;
+
 /**
- * Cuánto se parece una oferta al objetivo (IA, datos, Python). Las coincidencias en el título valen el doble.
+ * Cuánto se parece una oferta al objetivo (IA, datos, Python). Las de Málaga van siempre primero. Las coincidencias en el título valen el doble.
  * Sirve para gastar primero el cupo diario del modelo en las ofertas con más pinta de encajar.
  */
 export function prioridadOferta(offer: ParsedOffer): number {
     const contar = (texto: string) => new Set((texto.match(PALABRAS_PRIORITARIAS) ?? []).map(p => p.toLowerCase())).size;
     const titulo = offer.titulo_puesto ?? '';
     const base = contar(titulo) * 2 + contar((offer.stack_tecnologico ?? []).join(' '));
-    if (base === 0) return 0;
+    const local = zonaDeOferta(offer) === 'malaga' ? PRIORIDAD_MALAGA : 0;
+    if (base === 0) return local;
     const anos = extraerAnosExperienciaMinimos(offer);
     if ((anos !== null && anos >= 3) || /\b(?:senior|staff|principal|lead)\b/i.test(titulo)) return -1;
     const junior = /\b(?:junior|jr|trainee|graduate|entry[- ]level|becari[oa]|pr[aá]cticas)\b/i.test(titulo);
-    return base + (junior || (anos !== null && anos <= 1) ? 4 : 0);
+    return local + base + (junior || (anos !== null && anos <= 1) ? 4 : 0);
 }
 
 function leerEntero(nombre: string, porDefecto: number): number {

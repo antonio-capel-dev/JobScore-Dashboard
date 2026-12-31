@@ -207,7 +207,8 @@ describe('scoring.service', () => {
             const cuerpo = JSON.parse(fetchMock.mock.calls[0][1].body);
             expect(cuerpo.model).toBe(MODELO_POR_DEFECTO);
             expect(MODELO_POR_DEFECTO).toBe('openrouter/free');
-            expect(resultado.score).toBe(80);
+            // 80 del modelo + 10 por estar en Málaga
+            expect(resultado.score).toBe(90);
             expect(resultado.veredicto).toBe('Si');
         });
 

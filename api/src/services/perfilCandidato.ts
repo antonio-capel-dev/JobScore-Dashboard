@@ -1,4 +1,4 @@
-export const VERSION_PERFIL = 'v3-2026-11';
+export const VERSION_PERFIL = 'v4-2026-12';
 
 export interface PerfilCandidato {
     version: string;
@@ -30,7 +30,7 @@ export interface PerfilCandidato {
 export const PERFIL_CANDIDATO: PerfilCandidato = {
     version: VERSION_PERFIL,
     nombre: 'Antonio Capel',
-    resumen: 'perfil junior de IA aplicada y datos con base de desarrollo web full stack y visión de negocio',
+    resumen: 'desarrollador de software junior (Python, full stack e IA aplicada) que automatiza procesos e integra sistemas con Python, SQL y APIs, con visión de negocio',
     puestosObjetivo: {
         planA: [
             'Junior AI Engineer',
@@ -38,42 +38,42 @@ export const PERFIL_CANDIDATO: PerfilCandidato = {
             'Python Developer con datos o APIs',
             'GenAI Developer',
             'puestos con LLM o RAG',
+            'integraciones y automatización de procesos con Python y APIs',
         ],
         planCercano: [
             'Data Analyst con SQL/Python',
-            'automatización con IA',
+            'QA de datos con SQL/Python',
             'Full Stack solo si tiene componente directo de IA',
         ],
     },
     domina: {
-        backendYDatos: ['Python', 'SQL', 'PostgreSQL', 'pandas', 'APIs REST'],
-        webFullStack: ['TypeScript', 'JavaScript', 'React', 'Node.js', 'Express', 'Supabase'],
-        herramientas: ['Git', 'GitHub'],
-        idiomas: ['inglés C1 (EF SET C2)', 'francés B2'],
+        backendYDatos: ['Python', 'SQL', 'ETL', 'PostgreSQL', 'MySQL', 'pandas', 'NumPy', 'APIs REST', 'integración de LLM por API'],
+        webFullStack: ['TypeScript', 'JavaScript', 'React', 'Astro', 'Tailwind', 'PHP', 'Node.js', 'Express', 'Supabase'],
+        herramientas: ['Git', 'GitHub', 'Vitest', 'Vercel', 'Render'],
+        idiomas: ['inglés C1 profesional', 'francés B2'],
     },
     enConsolidacion: {
-        iaYDatos: ['scikit-learn', 'FastAPI', 'SQLAlchemy', 'MongoDB'],
+        iaYDatos: ['FastAPI (prácticas del curso)', 'scikit-learn', 'SQLAlchemy', 'MongoDB'],
         infraestructura: ['Docker básico'],
     },
     especializacion: [
-        'GenAI/LLMs: integración de LLMs en producción (este mismo proyecto)',
-        'RAG',
-        'embeddings',
-        'bases vectoriales',
-        'agentes',
+        'integración de LLM en un proyecto propio desplegado (JobScore)',
+        'RAG, embeddings, bases vectoriales y agentes: en formación, sin experiencia acreditada',
     ],
     formacion: [
-        'CFGS Desarrollo de Aplicaciones Web (Digitech, 2026)',
-        'Curso de Especialización en Inteligencia Artificial y Big Data (Digitech, en curso hasta junio de 2027)',
+        'CFGS Desarrollo de Aplicaciones Web (Digitech, 2024-2026)',
+        'Curso de Especialización en Inteligencia Artificial y Big Data (Digitech, 2026-2027, teoría hasta el 30/04/2027)',
         'Full Stack Open (Universidad de Helsinki)',
     ],
     experiencia: [
-        'prácticas de desarrollo Full Stack en MUMA Bat Company (4 meses, 2026)',
-        'fundador y director de Movilecom, empresa de telecomunicaciones y seguridad (2018-2022)',
+        'JobScore, proyecto propio (2026-actualidad): ETL de 4 fuentes con Python, pandas y PostgreSQL, API Express/TypeScript y dashboard React',
+        'Villalobos Logística, proyecto final de DAW (2026): React, PHP y MySQL, con cierre mensual en Python y SQL',
+        'prácticas Full Stack en Murciélagos Málaga (2026): React, TypeScript, Astro, PostgreSQL y Supabase Auth',
+        'fundador y director de Movilecom, telecomunicaciones y seguridad (sept. 2018 - ene. 2022): clientes, proveedores e incidencias',
     ],
     disponibilidad: {
-        zona: 'remoto en España, o presencial/híbrido en Málaga (capital, PTA y alrededores)',
-        horario: 'clase de lunes a jueves por la tarde hasta junio de 2027',
+        zona: 'preferencia clara por Málaga (capital, PTA y alrededores), presencial o híbrido; remoto en España como segunda opción',
+        horario: 'clase de lunes a jueves por la tarde; incorporación inmediata y horario negociable',
     },
 };
 

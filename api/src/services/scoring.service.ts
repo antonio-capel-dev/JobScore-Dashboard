@@ -1,6 +1,7 @@
 import 'dotenv/config';
 import type { ParsedOffer } from "./csvImport.service";
 import { PERFIL_CANDIDATO, formatearPerfilParaPrompt } from "./perfilCandidato";
+import { ajustarScorePorZona } from "./zona.service";
 
 // Router de OpenRouter que elige entre los modelos gratuitos disponibles (la lista cambia a menudo).
 // Se puede fijar otro modelo con la variable OPENROUTER_MODEL.
@@ -180,13 +181,13 @@ ${formatearPerfilParaPrompt(PERFIL_CANDIDATO)}
 
 Reglas estrictas de evaluación:
 1. No es una oferta de empleo: si el texto no corresponde a una vacante real (por ejemplo, el título es el nombre de una persona, un perfil personal o un post), devuelve score 0 y veredicto "No".
-2. Plan A (score 75 o más si es junior, 0-1 años): Junior AI Engineer, Junior Data Engineer, Python Developer con datos o APIs, GenAI Developer, puestos con LLM o RAG. Reserva 85 o más solo para encajes muy claros (junior + stack principal + zona válida).
-3. Plan cercano (score 60-74, veredicto "Quizas"): Data Analyst con SQL/Python, automatización con IA, y Full Stack solo si tiene componente directo de IA. Desarrollo web sin componente de IA → máximo 55.
+2. Plan A (score 75 o más si es junior, 0-1 años): Junior AI Engineer, Junior Data Engineer, Python Developer con datos o APIs, GenAI Developer, puestos con LLM o RAG, e integraciones o automatización de procesos con Python y APIs. Reserva 85 o más solo para encajes muy claros (junior + stack principal + zona válida).
+3. Plan cercano (score 60-74, veredicto "Quizas"): Data Analyst con SQL/Python, QA de datos, y Full Stack solo si tiene componente directo de IA. Desarrollo web sin componente de IA → máximo 55.
 4. Experiencia y seniority:
    - 0-1 años, junior, trainee o prácticas: encaja sin penalización. Los años de trayectoria de la empresa y las preferencias no son mínimos del candidato.
    - 2 años de experiencia: score máximo 74 ("Quizas"), aunque todo lo demás encaje.
    - 3 años o más, o seniority Senior/Lead/Staff/Principal/Architect: score menor de 45 y veredicto "No".
-5. Zona: Málaga (capital, PTA y alrededores) en presencial o híbrido, o remoto en España. Si exige presencial o híbrido fuera de esa zona, score menor de 45 y veredicto "No".
+5. Zona: Málaga (capital, PTA y alrededores) en presencial o híbrido, o remoto en España. Si exige presencial o híbrido fuera de esa zona, score menor de 45 y veredicto "No". Entre Málaga y remoto no subas ni bajes la nota: esa preferencia la aplica el sistema después.
 6. Descarte (score menor de 45 y veredicto "No"): Java/Spring, Angular, .NET/C#, SAP/ABAP/Cobol, WordPress, mantenimiento web, soporte técnico básico/helpdesk, Data Scientist puro (exige grado cuantitativo o investigación) y Big Data de infraestructura pesada (Hadoop, Spark con Scala como núcleo).
 7. Horario: si la oferta exige presencia las tardes de lunes a jueves, escribe en "brechaPrincipal" solo "Horario de tarde incompatible" (no bajes el score solo por eso).
 8. "brechaPrincipal" y "recomendacion" se muestran en público: habla de la oferta y de las habilidades. No menciones clases, estudios en curso, horarios personales, ubicación ni disponibilidad del candidato, salvo la frase de la regla 7. No supongas experiencia que no está en el perfil.
@@ -270,5 +271,6 @@ export async function scoreOffer(offer: ParsedOffer): Promise<ScoringResult> {
         recomendacion: typeof parsed.recomendacion === 'string' ? parsed.recomendacion : '',
     };
 
-    return aplicarReglasDuras(offer, resultadoBase);
+    // La zona se ajusta antes de los topes: Málaga no puede saltarse el límite por años de experiencia
+    return aplicarReglasDuras(offer, ajustarScorePorZona(offer, resultadoBase));
 }

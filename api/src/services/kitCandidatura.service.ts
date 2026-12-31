@@ -8,25 +8,25 @@ import { extraerJson, LimiteProveedorError, MODELO_POR_DEFECTO, maxTokensRespues
  * Nada se envía: el kit es un borrador que el propietario revisa y usa a mano.
  */
 
-/** Habilidades que Antonio puede defender en una entrevista. Fuente: su CV del 30-nov-2026. */
+/** Habilidades que Antonio puede defender en una entrevista. Fuente: su CV de diciembre de 2026. */
 export const HABILIDADES_CV: string[] = [
-    'Python', 'SQL', 'TypeScript', 'JavaScript', 'PHP',
-    'ETL', 'Web scraping', 'pandas', 'NumPy', 'PostgreSQL', 'Supabase', 'MySQL', 'SQLAlchemy', 'MongoDB',
-    'scikit-learn', 'LLM', 'RAG', 'Embeddings', 'ChromaDB', 'sentence-transformers',
-    'FastAPI', 'Pydantic', 'Node.js', 'Express', 'REST', 'JWT', 'Cron',
-    'React', 'Astro', 'Tailwind', 'Git', 'GitHub', 'Docker', 'Vitest', 'Vercel', 'Render',
+    'Python', 'pandas', 'NumPy', 'SQL', 'ETL', 'PostgreSQL', 'MySQL',
+    'React', 'TypeScript', 'JavaScript', 'Astro', 'Tailwind', 'PHP',
+    'Node.js', 'Express', 'REST', 'FastAPI', 'LLM',
+    'Git', 'GitHub', 'Vitest', 'Supabase', 'Vercel', 'Render', 'Docker',
 ];
 
 /** Hechos del CV que el LLM puede usar. Nada fuera de esta lista. */
-export const CV_CANDIDATO = `Antonio Capel Ramírez · Junior AI & Data Engineer · Málaga
-- Desarrollador de datos e IA en JobScore (proyecto propio en producción, jul. 2026 – actualidad): pipeline ETL diario de ofertas de empleo (API de Adzuna y scrapers de LinkedIn, InfoJobs y Tecnoempleo en un agente autoalojado), normalización con pandas y regex, deduplicación entre portales, PostgreSQL/Supabase con RLS, scoring 0-100 con LLM (OpenRouter), alertas por Telegram, API Express + TypeScript en Render y dashboard React en Vercel. 69 tests (Vitest). Demo: job-score-dashboard-5wux.vercel.app
-- Desarrollador Full Stack en Villalobos Logística (proyecto para cliente, 2026): aplicación de gestión de portes, presupuestos y roles, con dashboard de KPIs y análisis de rentabilidad en SQL (MySQL, PHP, JavaScript, Python).
-- Desarrollador Full Stack en prácticas en MUMA Bat Company, Polo Digital de Málaga (mar.–oct. 2026): plataforma web de la idea a producción con Supabase/PostgreSQL, APIs, autenticación, panel de administración y React, TypeScript y Astro.
-- Fundador y director de Movilecom, telecomunicaciones y seguridad (sep. 2018 – ene. 2022): operaciones, proveedores, ventas, soporte, configuración de sistemas y scripts de automatización.
-- Formación: Curso de Especialización en IA y Big Data (Digitech, en curso hasta jun. 2027: ETL desde APIs, JSON, XML y scraping; SQLAlchemy; MongoDB; embeddings y ChromaDB; recuperación RAG; FastAPI); CFGS DAW (Digitech, 2026); Full Stack Open (Universidad de Helsinki).
-- En desarrollo: asistente RAG para documentación técnica (FastAPI, sentence-transformers, ChromaDB).
-- Idiomas: inglés C1, francés B2.
-- Disponibilidad: mañanas de lunes a jueves y viernes completo hasta jun. 2027; jornada completa desde jun. 2027. Elegible para contrato formativo para la obtención de la práctica profesional.`;
+export const CV_CANDIDATO = `Antonio Capel Ramírez · Desarrollador de software (Python, Full Stack, IA aplicada) · Málaga
+- JobScore (proyecto personal, 2026 – actualidad): integró 4 fuentes de empleo con Python, pandas y PostgreSQL. El pipeline ETL deduplica ofertas y conserva la cola si se agota la cuota de OpenRouter. API Express/TypeScript, dashboard React y pruebas automatizadas. Demo: job-score-dashboard-5wux.vercel.app
+- Villalobos Logística (proyecto final de DAW, 2026): aplicación logística con React, PHP y MySQL para gestión de portes, presupuestos y roles. Implementó el cierre mensual en Python y SQL, con facturación y KPIs en el panel.
+- Prácticas Full Stack en Murciélagos Málaga (2026): coordinó a 4 compañeros en la web y el panel privado con React, TypeScript y Astro. Diseñó el modelo PostgreSQL, integró Supabase Auth y participó en la migración de WordPress.
+- Fundador y director de Movilecom, telecomunicaciones y seguridad (sept. 2018 – ene. 2022): asesoró a clientes, coordinó proveedores, resolvió incidencias técnicas y automatizó tareas de gestión con scripts.
+- North Market (2016–2018): supervisó equipos comerciales en Andalucía para una distribuidora de Vodafone.
+- Niveles que hay que respetar: FastAPI solo en prácticas del curso; Docker básico (imágenes y contenedores).
+- Formación: Especialización en IA y Big Data (Digitech Málaga, 2026–2027; Python, ETL, ML e IA generativa; teoría hasta el 30/04/2027); CFGS DAW (Digitech, 2024–2026); Full Stack Open (Universidad de Helsinki, 2026).
+- Idiomas: inglés C1 profesional, francés B2.
+- Disponibilidad: incorporación inmediata, horario negociable según el puesto. Carné B y vehículo propio.`;
 
 export interface OfertaParaKit {
     titulo_puesto: string;
