@@ -6,7 +6,7 @@ import { VERSION_PERFIL } from '../services/perfilCandidato';
 interface CasoEvaluacion {
     nombre: string;
     rangoEsperado: [number, number];
-    veredictoEsperado: ScoringResult['veredicto'];
+    veredictoEsperado: ScoringResult['veredicto'] | ScoringResult['veredicto'][];
     oferta: ParsedOffer;
 }
 
@@ -32,11 +32,12 @@ function crearOfertaBase(parcial: Partial<ParsedOffer> & Pick<ParsedOffer, 'titu
     };
 }
 
+// Los rangos son la nota final, ya con el ajuste de zona (Málaga +10, remoto -10)
 const CASOS: CasoEvaluacion[] = [
     {
         nombre: '1. Plan A · Junior AI Engineer (LLMs/RAG)',
-        rangoEsperado: [75, 100],
-        veredictoEsperado: 'Si',
+        rangoEsperado: [65, 90],
+        veredictoEsperado: ['Si', 'Quizas'],
         oferta: crearOfertaBase({
             titulo_puesto: 'Junior AI Engineer (Python & LLMs)',
             empresa: 'GenAI Labs',
@@ -49,7 +50,7 @@ const CASOS: CasoEvaluacion[] = [
     },
     {
         nombre: '2. Plan A · Junior Data Engineer Málaga',
-        rangoEsperado: [75, 100],
+        rangoEsperado: [85, 100],
         veredictoEsperado: 'Si',
         oferta: crearOfertaBase({
             titulo_puesto: 'Junior Data Engineer',
@@ -63,8 +64,8 @@ const CASOS: CasoEvaluacion[] = [
     },
     {
         nombre: '3. Plan A · Python Developer APIs y Datos',
-        rangoEsperado: [75, 100],
-        veredictoEsperado: 'Si',
+        rangoEsperado: [65, 90],
+        veredictoEsperado: ['Si', 'Quizas'],
         oferta: crearOfertaBase({
             titulo_puesto: 'Junior Python Backend & Data Developer',
             empresa: 'FinData',
@@ -77,8 +78,8 @@ const CASOS: CasoEvaluacion[] = [
     },
     {
         nombre: '4. Plan cercano · Data Analyst SQL/Python',
-        rangoEsperado: [60, 74],
-        veredictoEsperado: 'Quizas',
+        rangoEsperado: [70, 84],
+        veredictoEsperado: ['Si', 'Quizas'],
         oferta: crearOfertaBase({
             titulo_puesto: 'Junior Data Analyst (SQL & Python)',
             empresa: 'RetailMetrics',
@@ -90,9 +91,9 @@ const CASOS: CasoEvaluacion[] = [
         }),
     },
     {
-        nombre: '5. Plan cercano · Automatización con IA',
-        rangoEsperado: [60, 74],
-        veredictoEsperado: 'Quizas',
+        nombre: '5. Plan A · Automatización con IA',
+        rangoEsperado: [65, 90],
+        veredictoEsperado: ['Si', 'Quizas'],
         oferta: crearOfertaBase({
             titulo_puesto: 'Especialista Junior en Automatización con IA',
             empresa: 'AutoFlow',
@@ -105,7 +106,7 @@ const CASOS: CasoEvaluacion[] = [
     },
     {
         nombre: '6. Plan cercano · Full Stack con IA',
-        rangoEsperado: [60, 74],
+        rangoEsperado: [50, 64],
         veredictoEsperado: 'Quizas',
         oferta: crearOfertaBase({
             titulo_puesto: 'Junior Full Stack Developer (React + AI)',
@@ -232,13 +233,13 @@ async function main() {
         try {
             const res = await scoreOffer(caso.oferta);
             const enRango = res.score >= caso.rangoEsperado[0] && res.score <= caso.rangoEsperado[1];
-            const veredictoOk = res.veredicto === caso.veredictoEsperado;
+            const veredictoOk = [caso.veredictoEsperado].flat().includes(res.veredicto);
             const pasa = enRango && veredictoOk;
             if (pasa) aciertos++;
 
             filas.push({
                 caso: caso.nombre,
-                esperado: `${caso.rangoEsperado[0]}-${caso.rangoEsperado[1]} (${caso.veredictoEsperado})`,
+                esperado: `${caso.rangoEsperado[0]}-${caso.rangoEsperado[1]} (${[caso.veredictoEsperado].flat().join('/')})`,
                 score: res.score,
                 veredicto: res.veredicto,
                 ok: pasa ? 'OK' : 'FALLO',
@@ -250,7 +251,7 @@ async function main() {
             }
             filas.push({
                 caso: caso.nombre,
-                esperado: `${caso.rangoEsperado[0]}-${caso.rangoEsperado[1]} (${caso.veredictoEsperado})`,
+                esperado: `${caso.rangoEsperado[0]}-${caso.rangoEsperado[1]} (${[caso.veredictoEsperado].flat().join('/')})`,
                 score: 'ERROR',
                 veredicto: error instanceof Error ? error.message.slice(0, 40) : 'Error',
                 ok: 'ERROR',

@@ -14,8 +14,9 @@ class CapturaJuniorTest(unittest.TestCase):
         with patch("extractor.APP_ID", "test"), patch("extractor.APP_KEY", "test"):
             extraer_todas()
         consultas = buscar.call_args_list
-        self.assertEqual(len(consultas), 25)
+        self.assertEqual(len(consultas), 30)
         self.assertEqual(sum(c.kwargs["paginas"] for c in consultas), 40)
+        self.assertEqual(sum(c.kwargs["paginas"] for c in consultas if c.kwargs["donde"] == "Málaga"), 20)
         self.assertEqual(
             [c.args for c in consultas if c.kwargs["donde"] == "Málaga"][:2],
             [("junior python", "IA"), ("data engineer junior", "IA")],

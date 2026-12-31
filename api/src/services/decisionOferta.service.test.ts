@@ -41,4 +41,12 @@ describe('decisiones sin inventar requisitos', () => {
         expect(resultado.prioritarias).toHaveLength(1);
         expect(resultado.prioritarias[0]).toMatchObject({ fuente: 'LinkedIn', pendiente: true });
     });
+
+    it('pone Málaga delante de remoto aunque la remota sea más reciente', () => {
+        const remota = { ...base, titulo_puesto: 'AI Engineer junior', modalidad: 'remoto', ubicacion: 'España',
+            url_oferta: 'https://www.linkedin.com/jobs/view/456', fuente: 'LinkedIn' };
+        const local = { ...base, titulo_puesto: 'Integrations Engineer', fecha_publicacion: '2026-12-01',
+            url_oferta: 'https://www.linkedin.com/jobs/view/789', fuente: 'LinkedIn' };
+        expect(construirBandeja([remota, local], ahora).prioritarias.map(f => f.zona)).toEqual(['malaga', 'remoto']);
+    });
 });

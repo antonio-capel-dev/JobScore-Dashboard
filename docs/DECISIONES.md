@@ -103,3 +103,18 @@ Registro de las decisiones tomadas en la refactorización del sistema de scoring
   `GET /offers` público no cambia. Aplica la migración `offer_inbox` antes del
   despliegue de la API. Sincronizar la fuente de InfoJobs sigue siendo un proceso
   aparte: la bandeja no crea nuevos scrapers ni cambia las alertas.
+
+## Málaga primero y perfil del CV de diciembre (31 de diciembre de 2026)
+
+- **La zona se aplica en código (`zona.service.ts`), no en el prompt.** El modelo valora
+  el encaje técnico y después se suman 10 puntos a Málaga y se restan 10 al resto. Los
+  topes por años de experiencia se aplican al final, así que Málaga no los salta.
+- **La zona ordena, no descarta.** Una remota válida nunca baja de 45 (el umbral de
+  visibilidad) por este ajuste, y un descarte técnico de Málaga sigue siéndolo.
+- **Málaga va delante** en la cola de puntuación, la bandeja, la tabla web y `GET /offers`,
+  que además admite `?zona=malaga|remoto|otra&dias=14&limite=25`. Los campos no cambian.
+- **La bandeja muestra también las ofertas «Aclarar».** Antes solo se veían las «Postular»,
+  que exigen datos que casi ningún anuncio publica, y parecía vacía.
+- **Perfil `v4-2026-12`:** solo afirma lo que dice el CV. RAG, embeddings y agentes constan
+  como formación. Las notas anteriores no se recalculan.
+- **Adzuna:** la mitad de las 40 peticiones diarias se dedica a Málaga (antes, 5).

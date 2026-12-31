@@ -100,10 +100,18 @@ describe('pipeline.service', () => {
         });
 
         it('valora el doble lo que aparece en el título que lo que aparece en el stack', () => {
-            const enTitulo = oferta('Python Developer', 'u1');
-            const enStack = oferta('Developer', 'u2', ['Python']);
+            const enTitulo = { ...oferta('Python Developer', 'u1'), ubicacion: 'España' };
+            const enStack = { ...oferta('Developer', 'u2', ['Python']), ubicacion: 'España' };
             expect(prioridadOferta(enTitulo)).toBe(2);
             expect(prioridadOferta(enStack)).toBe(1);
+        });
+
+        it('puntúa cualquier oferta viable de Málaga antes que la mejor remota, pero no una senior', () => {
+            const remota = { ...oferta('Junior Data Engineer Python ETL IA', 'u1', ['Python', 'SQL', 'RAG']), ubicacion: 'España' };
+            const local = oferta('Integrations Engineer', 'u2');
+            const localSenior = oferta('Senior Data Engineer', 'u3');
+            expect(prioridadOferta(local)).toBeGreaterThan(prioridadOferta(remota));
+            expect(prioridadOferta(localSenior)).toBeLessThan(prioridadOferta(remota));
         });
     });
 

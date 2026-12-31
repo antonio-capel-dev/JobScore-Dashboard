@@ -43,6 +43,7 @@ import {
     createManualOffer,
     getDecisionInbox,
     getOffers,
+    leerFiltroListado,
     updateOfferStatus,
     uploadOffersCsv,
     validarOfertaManual,
@@ -308,6 +309,14 @@ describe('offers.controller', () => {
                     notas: null,
                 },
             ]);
+        });
+    });
+
+    describe('leerFiltroListado', () => {
+        it('acepta filtros válidos e ignora los que no lo son', () => {
+            expect(leerFiltroListado({ zona: 'malaga', dias: '14', limite: '25' })).toEqual({ zona: 'malaga', dias: 14, limite: 25 });
+            expect(leerFiltroListado({ zona: 'madrid', dias: '-1', limite: 'x' })).toEqual({});
+            expect(leerFiltroListado()).toEqual({});
         });
     });
 
