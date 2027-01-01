@@ -282,6 +282,8 @@ describe('offers.controller', () => {
             estado_candidatura: 'enviada',
             estado_actualizado_en: '2026-12-01T08:00:00.000Z',
             notas: 'Privada',
+            brecha_principal: 'Experiencia insuficiente',
+            recomendacion: 'Aplicar',
         };
 
         it('devuelve estado_actualizado_en para el propietario', async () => {
@@ -294,7 +296,7 @@ describe('offers.controller', () => {
             expect(res.body).toEqual([filaBd]);
         });
 
-        it('oculta estado_actualizado_en, estado_candidatura y notas en la vista pública', async () => {
+        it('oculta estado_actualizado_en, estado_candidatura, notas y valoración en la vista pública', async () => {
             vi.mocked(obtenerOfertas).mockResolvedValue([filaBd]);
             vi.mocked(identificarSolicitante).mockResolvedValue('anonimo');
             const res = mockRes();
@@ -307,6 +309,8 @@ describe('offers.controller', () => {
                     estado_candidatura: null,
                     estado_actualizado_en: null,
                     notas: null,
+                    brecha_principal: null,
+                    recomendacion: null,
                 },
             ]);
         });
