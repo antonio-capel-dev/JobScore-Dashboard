@@ -4,9 +4,9 @@ JobScore es un proyecto personal para centralizar ofertas de empleo tecnológico
 
 **[Abrir demo en producción](https://job-score-dashboard-5wux.vercel.app)** · [Decisiones técnicas](docs/DECISIONES.md) · [Guía de desarrollo local](docs/EJECUCION_LOCAL.md)
 
-![Ilustración de la interfaz con ofertas ficticias, filtros y gráficas](docs/dashboard-ilustracion.svg)
+![Captura real de la demo pública de JobScore: métricas y filtros](docs/dashboard-publico.jpg)
 
-*Ilustración del tipo de interfaz, no captura de producción. Todos los ejemplos son ficticios.*
+*Captura real de la demo pública, recortada a cabecera, métricas agregadas y filtros; no contiene ofertas individuales ni datos personales.*
 
 ## Problema
 
