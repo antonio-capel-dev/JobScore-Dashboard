@@ -14,9 +14,16 @@ async function lanzarSiFalla(respuesta: Response, contexto: string) {
 }
 
 export async function fetchOffers(token?: string | null): Promise<Offer[]> {
-    const respuesta = await fetch(`${API_URL}/offers`, { headers: cabeceras(token) });
+    if(!token) throw new Error('El catálogo real requiere sesión propietaria');
+    const respuesta = await fetch(`${API_URL}/offers`, { headers: cabeceras(token),cache:'no-store' });
     await lanzarSiFalla(respuesta, 'No se pudieron cargar las ofertas');
     return respuesta.json();
+}
+
+export async function fetchOwnerRole(token: string, signal?:AbortSignal): Promise<boolean> {
+    const respuesta=await fetch(`${API_URL}/auth/role`,{headers:cabeceras(token),signal,cache:'no-store'});
+    await lanzarSiFalla(respuesta,'No se pudo verificar el acceso');
+    return (await respuesta.json()).role==='owner';
 }
 
 export interface UpdateStatusResult {

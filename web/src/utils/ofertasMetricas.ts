@@ -255,7 +255,7 @@ export function exportarOfertasACsv(ofertas: Offer[], incluirPrivados: boolean):
     link.setAttribute('href', url);
     link.setAttribute(
         'download',
-        `${incluirPrivados ? 'mis_candidaturas' : 'ofertas_jobscore'}_${new Date().toISOString().split('T')[0]}.csv`,
+        `${incluirPrivados ? 'mis_candidaturas' : 'jobscore_demo_datos_ficticios'}_${new Date().toISOString().split('T')[0]}.csv`,
     );
     document.body.appendChild(link);
     link.click();

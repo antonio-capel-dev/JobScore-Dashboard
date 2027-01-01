@@ -80,4 +80,24 @@ describe('rutas privadas con HTTP y repositorio simulado',()=>{
     expect((await send('interview')).status).toBe(404);
     expect(insert).not.toHaveBeenCalled();
  });
+ it('vincula un acuse sin enlace con la sesión del propietario y mantiene el historial',async()=>{
+    const event=validateApplicationEvent({...fixture,job_url:null})!;readEvents.mockResolvedValue([event]);
+    const u=base+'/applications/'+encodeURIComponent(event.process_key)+'/link';
+    const body={job_url:fixture.job_url,employer:'Demo',confirmed:true};
+    const send=(b:unknown,headers:Record<string,string>)=>fetch(u,{method:'POST',headers:{...headers,'Content-Type':'application/json'},body:JSON.stringify(b)});
+    expect((await send(body,{'x-api-key':'fake-fixture-only'})).status).toBe(401);
+    expect((await send({...body,confirmed:false},{Authorization:'Bearer owner'})).status).toBe(400);expect(insert).not.toHaveBeenCalled();
+    expect((await send(body,{Authorization:'Bearer owner'})).status).toBe(200);
+    const link=insert.mock.calls[0][0][0];expect(link.event_type).toBe('linked');expect(link.job_url).toBe('https://es.indeed.com/viewjob?jk=0123456789abcdef');
+    readEvents.mockResolvedValue([event,link]);expect((await send(body,{Authorization:'Bearer owner'})).status).toBe(200);expect(insert).toHaveBeenCalledOnce();
+    expect((await send({...body,job_url:'https://es.indeed.com/viewjob?jk=abcdef1234567890'},{Authorization:'Bearer owner'})).status).toBe(409);
+    expect(foldApplications([event,link])).toMatchObject([{stage:'sent',event_count:1,review_required:false}]);
+ });
+ it('permite motivo de rechazo solo en fase cerrada',async()=>{
+    const event=validateApplicationEvent(fixture)!;readEvents.mockResolvedValue([event]);
+    const u=base+'/applications/'+encodeURIComponent(event.process_key)+'/status';const headers={Authorization:'Bearer owner','Content-Type':'application/json'};
+    expect((await fetch(u,{method:'POST',headers,body:JSON.stringify({stage:'sent',reason:'No aplica'})})).status).toBe(400);expect(insert).not.toHaveBeenCalled();
+    expect((await fetch(u,{method:'POST',headers,body:JSON.stringify({stage:'rejected',reason:'Motivo de prueba'})})).status).toBe(200);
+    expect(foldApplications([event,...insert.mock.calls[0][0]])[0]).toMatchObject({stage:'rejected',rejection_reason:'Motivo de prueba'});
+ });
 });

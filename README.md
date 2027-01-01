@@ -28,7 +28,7 @@ Despliegue en producción: [https://job-score-dashboard-5wux.vercel.app](https:/
    - **Buscador Universal:** Filtrado simultáneo por puesto, empresa, stack tecnológico o ciudad.
    - **Vista Dual:** Listado detallado colapsable y Tablero Kanban de seguimiento (*Sin postular*, *Enviada*, *Entrevista*, *Oferta*).
    - **Métricas con Recharts:** Gráficas de distribución por modalidad y embudo de selección.
-   - **Vista pública de solo lectura:** cualquiera ve las ofertas, sus puntuaciones y las gráficas; las fases de candidatura, las notas y la edición quedan reservadas al propietario (Supabase Auth).
+   - **Demo pública:** ejemplos ficticios de ofertas, puntuaciones y gráficos, claramente identificados; nunca consulta el catálogo real. Solo el propietario autenticado accede a sus datos, notas, candidaturas y valoraciones.
 
 ---
 
@@ -36,13 +36,15 @@ Despliegue en producción: [https://job-score-dashboard-5wux.vercel.app](https:/
 
 | Quién | Qué puede hacer |
 | :--- | :--- |
-| Cualquier visitante | Ver ofertas, puntuaciones de la IA y gráficas. La API oculta las fases de candidatura y las notas. |
+| Visitante o cuenta ajena | Demo interactiva con datos ficticios; sin lectura de ofertas reales ni candidaturas. |
 | Propietario (sesión de Supabase con un email de `OWNER_EMAILS`) | Ver todo, editar fases y notas, subir CSV, purgar ofertas y lanzar el pipeline. |
-| Ingesta automatizada (cabecera `x-api-key` con `INGEST_API_KEY`) | Lo mismo que el propietario, para scripts y agentes sin sesión de navegador. |
+| Ingesta automatizada (cabecera `x-api-key` con `INGEST_API_KEY`) | Ingesta autorizada; lectura del catálogo limitada a campos de oferta permitidos. No puede leer el registro privado de candidaturas ni realizar su vinculación manual. |
 
 - La API valida el token de Supabase en cada escritura (`api/src/middleware/auth.ts`) y falla en cerrado: si `OWNER_EMAILS` e `INGEST_API_KEY` no están configuradas, rechaza todas las escrituras.
 - La tabla `offers` tiene Row Level Security activado y sin políticas (`api/db/migrations/0005_enable_rls_offers.sql`): la clave pública de Supabase no da acceso directo a los datos. La API usa la `service_role` key y el frontend nunca consulta la tabla.
-- La interfaz no permite registrarse: solo iniciar sesión.
+- La interfaz no permite registrarse: solo iniciar sesión. `GET /auth/role` verifica en el servidor si la sesión es propietaria. `GET /offers` exige sesión propietaria o clave de ingesta; los visitantes nunca consultan la base de datos. `Cache-Control: private, no-store` impide caché de respuestas privadas.
+- La demo funciona sin credenciales ni backend. Las gráficas y exportaciones proceden exclusivamente de `web/src/data/demoOffers.ts`.
+- El registro privado de candidaturas reúne procesos activos, cerrados y por verificar, por origen. Los motivos de rechazo no comunicados permanecen desconocidos. Véase [guía](docs/registro-candidaturas.md).
 
 ---
 

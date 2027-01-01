@@ -27,8 +27,8 @@ import { construirResumenCaptacion, normalizarNombrePortal } from "../services/c
 import { claveUrlOferta } from "../services/offerCleaning.service";
 import { analizarCsvDesdeTexto, type AnalisisCsv, type ParsedOffer } from "../services/csvImport.service";
 import { scoreOffer, type ScoringResult } from "../services/scoring.service";
-import { identificarSolicitante, type Solicitante } from "../middleware/auth";
-import { vistaPublica } from "../services/offerVisibility";
+import { apiKeyValida, identificarSolicitante, type Solicitante } from "../middleware/auth";
+import { vistaIngesta } from "../services/offerVisibility";
 import { ordenarYFiltrarListado, type FiltroListado } from "../services/zona.service";
 import { generarKitCandidatura, MAX_DESCRIPCION } from "../services/kitCandidatura.service";
 import { LimiteProveedorError } from "../services/scoring.service";
@@ -349,16 +349,29 @@ export function leerFiltroListado(query: Request['query'] = {}): FiltroListado {
 }
 
 export async function getOffers(req: Request, res: Response) {
-    const [data, solicitante] = await Promise.all([
-        obtenerOfertas(),
-        // Si no se puede verificar la identidad, se sirve la vista pública
-        identificarSolicitante(req).catch((): Solicitante => 'anonimo'),
-    ]);
-
-    const ofertas = ordenarYFiltrarListado(data, leerFiltroListado(req.query));
-    // La respuesta cambia según las credenciales: que ninguna caché mezcle la vista pública con la privada
+    // El visitante únicamente utiliza datos ficticios en la web. Nunca llega a la consulta real.
     res.setHeader('Vary', 'Authorization, x-api-key');
-    res.json(solicitante === 'propietario' ? ofertas : ofertas.map(vistaPublica));
+    res.setHeader('Cache-Control', 'private, no-store');
+    const claveIngesta = apiKeyValida(req.get('x-api-key'));
+    let solicitante: Solicitante;
+    try { solicitante = await identificarSolicitante(req, false); }
+    catch { return res.status(503).json({error:'No se pudo verificar el acceso'}); }
+    if (solicitante !== 'propietario' && !claveIngesta) {
+        return res.status(solicitante==='otro'?403:401).json({error:'El catálogo real requiere acceso autorizado'});
+    }
+    const data=await obtenerOfertas();
+    const ofertas=ordenarYFiltrarListado(data,leerFiltroListado(req.query));
+    return res.json(solicitante==='propietario'?ofertas:ofertas.map(vistaIngesta));
+}
+
+/** La UI pregunta al servidor, no deduce el rol por tener una sesión. */
+export async function getRole(req: Request,res: Response) {
+    res.setHeader('Vary','Authorization');
+    res.setHeader('Cache-Control','private, no-store');
+    try {
+        const role=await identificarSolicitante(req,false);
+        return res.json({role:role==='propietario'?'owner':'visitor'});
+    } catch { return res.status(503).json({error:'No se pudo verificar el acceso'}); }
 }
 
 export async function updateOfferStatus(req: Request, res: Response) {

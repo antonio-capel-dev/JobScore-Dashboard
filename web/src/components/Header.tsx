@@ -105,7 +105,9 @@ export function Header({
                                     aria-hidden="true"
                                 />
                                 <span className="text-match-ink">
-                                    {arrancandoServidor
+                                    {!puedeEditar
+                                        ? 'Demo pública · datos ficticios'
+                                        : arrancandoServidor
                                         ? 'Despertando API…'
                                         : resumen.ultimaActualizacion
                                           ? `Actualizado ${resumen.ultimaActualizacion}`
@@ -125,7 +127,7 @@ export function Header({
                             </div>
 
                             <p className="text-sm text-ink-secondary max-w-2xl leading-snug">
-                                Radar diario de ofertas de IA, datos y Python en España, filtradas por reglas y evaluadas con LLM sobre mi perfil junior.
+                                {puedeEditar?'Radar diario de ofertas de IA, datos y Python, filtradas por reglas y evaluadas con LLM sobre tu perfil.':'Demostración interactiva del pipeline ETL y del scoring de ofertas tecnológicas. Los ejemplos, las puntuaciones y las gráficas son ficticios; no muestran candidaturas reales.'}
                             </p>
                         </div>
                     </div>
@@ -300,7 +302,7 @@ export function Header({
                                 className="inline-flex items-center gap-1.5 h-10 md:h-8 px-3 rounded-md bg-accent hover:bg-accent-hover text-accent-on-solid transition-colors"
                             >
                                 <LogIn className="w-3.5 h-3.5" strokeWidth={1.75} aria-hidden="true" />
-                                <span>Iniciar sesión</span>
+                                <span>Acceso propietario</span>
                             </button>
                         )}
                     </nav>
@@ -312,7 +314,7 @@ export function Header({
                     <div className="rounded-md border border-border bg-surface-subtle/90 px-3 py-2 flex items-center justify-between gap-2">
                         <div className="min-w-0">
                             <span className="text-xs text-ink-muted block truncate">
-                                {verHistorico ? 'Catálogo total' : `Últimos ${DIAS_VENTANA_PUBLICA} d`}
+                                {!puedeEditar?'Ejemplos de demo':verHistorico ? 'Catálogo total' : `Últimos ${DIAS_VENTANA_PUBLICA} d`}
                             </span>
                             <div className="flex items-baseline gap-1.5">
                                 <span className="font-mono text-base font-semibold text-ink">
@@ -434,7 +436,7 @@ export function Header({
                             Scraping diario → Filtro por reglas → Puntuación con LLM → Supabase → Este panel
                         </p>
                         <p className="text-ink-secondary">
-                            Cada mañana se ingestan ofertas de varios portales, se descartan las inviables antes de llamar al modelo y se publican las de puntuación 45 o superior. En la vista pública solo se muestra el catálogo y el encaje técnico; el estado de candidatura, tu feedback personal, la brecha y la recomendación son privados.
+                            Cada mañana se ingieren ofertas de varios portales y se descartan las inviables antes de llamar al modelo. El catálogo real, las valoraciones personales, las candidaturas y las notas solo están disponibles con sesión propietaria. La demo pública funciona con ejemplos ficticios.
                         </p>
                     </div>
                 </div>

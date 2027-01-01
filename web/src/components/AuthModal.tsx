@@ -27,6 +27,7 @@ export function AuthModal({ onClose }: AuthModalProps) {
         setCargando(true);
 
         try {
+            if(!supabase)throw new Error('El acceso de propietario no está configurado en esta demo.');
             const { error } = await supabase.auth.signInWithPassword({ email, password });
             if (error) throw error;
         } catch (err) {

@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { Loader2, X } from 'lucide-react';
 import type { Session } from '@supabase/supabase-js';
 import { supabase } from './api/supabaseClient';
-import { uploadOffersCsv } from './api/offers';
+import { fetchOwnerRole, uploadOffersCsv } from './api/offers';
 import { useOffers } from './hooks/useOffers';
 import { useFiltrosOfertas } from './hooks/useFiltrosOfertas';
 import { useTheme } from './hooks/useTheme';
@@ -17,11 +17,10 @@ import { DecisionInbox } from './components/DecisionInbox';
 import { AuthModal } from './components/AuthModal';
 import { ManualOfferModal } from './components/ManualOfferModal';
 import { FeedbackLauncher } from './components/FeedbackDialog';
+import { ownerSessionVerificada } from './utils/accessRole';
 import type { Offer } from './types/offer';
 
-function App() {
-    const [session, setSession] = useState<Session | null>(null);
-    const [mostrarLogin, setMostrarLogin] = useState(false);
+function Dashboard({session,onAbrirLogin,onCerrarSesion}:{session:Session|null;onAbrirLogin:()=>void;onCerrarSesion:()=>void}) {
     const [mostrarFeedback, setMostrarFeedback] = useState(false);
     const [vistaActual, setVistaActual] = useState<'lista' | 'kanban' | 'candidaturas'>('lista');
     const [revisionBandeja, setRevisionBandeja] = useState(0);
@@ -49,15 +48,6 @@ function App() {
         () => calcularResumenCabecera(filtros.ofertasBase, todasLasOfertas),
         [filtros.ofertasBase, todasLasOfertas],
     );
-
-    useEffect(() => {
-        supabase.auth.getSession().then(({ data: { session: actual } }) => setSession(actual));
-        const { data: { subscription } } = supabase.auth.onAuthStateChange((_event, nuevaSesion) => {
-            setSession(nuevaSesion);
-            if (nuevaSesion) setMostrarLogin(false);
-        });
-        return () => subscription.unsubscribe();
-    }, []);
 
     const handleSubirArchivo = async (e: React.ChangeEvent<HTMLInputElement>) => {
         const file = e.target.files?.[0];
@@ -126,8 +116,8 @@ function App() {
                 onAnadirOferta={() => setMostrarManual(true)}
                 cargando={cargando}
                 onRecargar={() => void recargarOfertas()}
-                onAbrirLogin={() => setMostrarLogin(true)}
-                onCerrarSesion={() => void supabase.auth.signOut()}
+                onAbrirLogin={onAbrirLogin}
+                onCerrarSesion={onCerrarSesion}
             />
 
             {vista !== 'candidaturas' && <FilterBar
@@ -209,7 +199,6 @@ function App() {
                 puedeEditar={puedeEditar}
                 totalVisible={filtros.ofertasFiltradas.length}
             />
-            {mostrarLogin && !session && <AuthModal onClose={() => setMostrarLogin(false)} />}
             {mostrarManual && puedeEditar && (
                 <ManualOfferModal
                     onClose={() => setMostrarManual(false)}
@@ -221,6 +210,49 @@ function App() {
             )}
         </div>
     );
+}
+
+function App() {
+    const [session,setSession]=useState<Session|null>(null);
+    const [role,setRole]=useState<{token:string;owner:boolean}|null>(null);
+    const [mostrarLogin,setMostrarLogin]=useState(false);
+    const [errorAcceso,setErrorAcceso]=useState<string|null>(null);
+    useEffect(()=>{
+        if(!supabase)return;
+        let mounted=true;
+        let eventoRecibido=false;
+        const {data:{subscription}}=supabase.auth.onAuthStateChange((_event,nueva)=>{
+            eventoRecibido=true;
+            if(mounted){setSession(nueva);if(nueva)setMostrarLogin(false);}
+        });
+        void supabase.auth.getSession().then(({data:{session:actual}})=>{
+            if(mounted&&!eventoRecibido)setSession(actual);
+        }).catch(()=>{if(mounted&&!eventoRecibido)setSession(null);});
+        return ()=>{mounted=false;subscription.unsubscribe();};
+    },[]);
+    const token=session?.access_token;
+    useEffect(()=>{
+        if(!token)return;
+        const controller=new AbortController();
+        void fetchOwnerRole(token,controller.signal).then(owner=>{
+            if(!controller.signal.aborted){setRole({token,owner});setErrorAcceso(null);}
+        }).catch(()=>{
+            if(!controller.signal.aborted){setRole({token,owner:false});setErrorAcceso('No se pudo verificar el acceso. La vista privada permanece cerrada.');}
+        });
+        return ()=>controller.abort();
+    },[token]);
+    const owner=ownerSessionVerificada(session,role);
+    const checking=!!session&&role?.token!==token;
+    const salir=()=>{setSession(null);setRole(null);setErrorAcceso(null);void supabase?.auth.signOut();};
+    return <>
+        {session&&!owner&&<div role="status" className="bg-warn-bg text-warn-ink border-b border-warn-border px-4 py-2 text-sm flex items-center justify-between gap-2">
+            <span>{checking?'Verificando acceso de propietario…':errorAcceso??'Esta sesión no es de propietario. Solo puede acceder a la demo pública.'}</span>
+            <button type="button" className="underline" onClick={salir}>Cerrar sesión</button>
+        </div>}
+        {/* Cambiar de rol desmonta el árbol previo, sus filtros, notas y peticiones. */}
+        <Dashboard key={owner?'owner:'+owner.user.id:'demo'} session={owner} onAbrirLogin={()=>{if(session&&!owner)salir();setMostrarLogin(true);}} onCerrarSesion={salir}/>
+        {mostrarLogin&&!session&&<AuthModal onClose={()=>setMostrarLogin(false)}/>}
+    </>;
 }
 
 export default App;

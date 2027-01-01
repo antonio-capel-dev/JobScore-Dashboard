@@ -11,7 +11,7 @@ export async function insertApplicationEvents(events: ApplicationEvent[]): Promi
 export async function readApplicationEvents(): Promise<ApplicationEvent[]> {
     const all:ApplicationEvent[]=[];
     for (let offset=0;;offset+=500) {
-        const {data,error}=await supabase.from('application_events').select('event_key,process_key,source,event_type,employer,job_title,job_url,occurred_at,review_required').order('event_key').range(offset,offset+499);
+        const {data,error}=await supabase.from('application_events').select('event_key,process_key,source,event_type,employer,job_title,job_url,occurred_at,review_required,portal,rejection_reason').order('event_key').range(offset,offset+499);
         if(error) throw new Error('No se pudo leer el registro');
         all.push(...((data??[]) as ApplicationEvent[]));
         if((data??[]).length<500) return all;

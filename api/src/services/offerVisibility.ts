@@ -1,9 +1,11 @@
-type CamposPrivados = 'estado_candidatura' | 'estado_actualizado_en' | 'notas';
-
-/**
- * Vista pública de una oferta: oculta el seguimiento personal de la candidatura
- * (fase, fecha de cambio de estado y notas), que solo debe ver el propietario del dashboard.
+/** Proyección explícita para el cliente de ingesta (nunca para visitantes).
+ * Una nueva columna en la base no puede convertirse en dato expuesto por error.
  */
-export function vistaPublica<T extends object>(oferta: T): Omit<T, CamposPrivados> & Record<CamposPrivados, null> {
-    return { ...oferta, estado_candidatura: null, estado_actualizado_en: null, notas: null };
+const CAMPOS_INGESTA = [
+    'id','fecha_scrape','fuente','empresa','titulo_puesto','categoria','ubicacion',
+    'modalidad','salario_min','salario_max','experiencia_requerida','fecha_publicacion',
+    'stack_tecnologico','nivel_ingles','url_oferta','created_at',
+] as const;
+export function vistaIngesta(oferta: Record<string, unknown>): Record<string, unknown> {
+    return Object.fromEntries(CAMPOS_INGESTA.filter(k => Object.hasOwn(oferta,k)).map(k => [k,oferta[k]]));
 }

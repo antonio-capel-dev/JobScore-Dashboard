@@ -2,6 +2,7 @@ import { Router } from "express";
 import {
     updateOfferStatus,
     getOffers,
+    getRole,
     getDecisionInbox,
     importOffers,
     triggerPipeline,
@@ -15,7 +16,8 @@ import { requireOwner, requireOwnerSession } from "../middleware/auth";
 
 const router = Router();
 
-// Lectura pública: cualquiera ve las ofertas; el controlador oculta fase y notas a quien no es el propietario
+// El catálogo real exige autorización; la demo pública vive en el frontend.
+router.get('/auth/role', getRole);
 router.get('/offers', getOffers);
 router.get('/offers/decision-inbox', requireOwnerSession, getDecisionInbox);
 
