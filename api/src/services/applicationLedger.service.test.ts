@@ -17,6 +17,15 @@ describe('registro privado de candidatura',()=>{
   const cards=foldApplications([a,b,a]);
   expect(cards).toHaveLength(1);expect(cards[0].event_count).toBe(2);expect(cards[0].stage).toBe('sent');
  });
+ it('rechaza dos identificadores Indeed en el mismo enlace',()=>{
+  expect(canonicalJobUrl('https://es.indeed.com/viewjob?jk=0123456789abcdef&jk=abcdef1234567890')).toBeNull();
+  expect(validateApplicationEvent(input('a','ack','https://es.indeed.com/viewjob?jk=0123456789abcdef&jk=abcdef1234567890'))).toBeNull();
+ });
+ it('un aviso de completar candidatura no cuenta como envío',()=>{
+  const pending=validateApplicationEvent(input('pending','pending'))!;
+  const card=foldApplications([pending])[0];
+  expect(card.stage).toBe('pending');expect(card.sent_at).toBeNull();expect(card.review_required).toBe(true);
+ });
  it('acuse tardío no convierte entrevista en enviada',()=>{
   const a=validateApplicationEvent(input('i','interview'))!;
   const b=validateApplicationEvent(input('a','ack',undefined,'2026-12-31T08:00:00Z'))!;

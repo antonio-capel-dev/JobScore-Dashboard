@@ -3,8 +3,10 @@ import unittest
 from pathlib import Path
 from unittest.mock import Mock
 from email.message import EmailMessage
+from email import policy
+from email.parser import BytesParser
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]/"src"))
-from conciliar_candidaturas import canonical_job_url,parse_receipt,deduplicate,send_batch
+from conciliar_candidaturas import canonical_job_url,parse_receipt,deduplicate,send_batch,scan_gmail
 
 def email_fixture(subject, body, sender="notifications@indeed.com", auth="indeed.com", msgid="fixture-a"):
     m=EmailMessage()
@@ -37,6 +39,73 @@ class LedgerTests(unittest.TestCase):
         fake=email_fixture("Solicitud en Indeed: Python","Tu solicitud ha sido enviada.",auth=None)
         self.assertEqual(parse_receipt(fake)["event_type"],"pending")
         self.assertIsNone(parse_receipt(email_fixture("Solicitud en Indeed: Python","Tu solicitud ha sido enviada.",sender="x@indeed.com.evil.example",auth="evil.example")))
+
+    def test_injected_second_auth_header_cannot_override_gmail_failure(self):
+        raw=email_fixture("Solicitud en Indeed: Python","Tu solicitud ha sido enviada.",auth=None)
+        message=BytesParser(policy=policy.default).parsebytes(raw)
+        message['Authentication-Results']='mx.google.com; dmarc=fail header.from=indeed.com'
+        message['Authentication-Results']='mx.google.com; dmarc=pass header.from=indeed.com'
+        self.assertEqual(parse_receipt(message.as_bytes())['event_type'],'pending')
+
+    def test_authenticated_first_header_only(self):
+        raw=email_fixture("Solicitud en Indeed: Python","Tu solicitud ha sido enviada.")
+        message=BytesParser(policy=policy.default).parsebytes(raw)
+        message['Authentication-Results']='mx.google.com; dmarc=fail header.from=indeed.com'
+        self.assertEqual(parse_receipt(message.as_bytes())['event_type'],'ack')
+
+    def test_non_google_first_header_is_not_trusted(self):
+        raw=email_fixture("Solicitud en Indeed: Python","Tu solicitud ha sido enviada.",auth=None)
+        message=BytesParser(policy=policy.default).parsebytes(raw)
+        message['Authentication-Results']='external.example; dmarc=pass header.from=indeed.com'
+        message['Authentication-Results']='mx.google.com; dmarc=pass header.from=indeed.com'
+        self.assertEqual(parse_receipt(message.as_bytes())['event_type'],'pending')
+
+    def test_indeed_completes_externally_pending(self):
+        raw=email_fixture('Completa tu solicitud: Python junior','Tu solicitud ha sido enviada. https://apply.indeed.com/finishAppRedirect?token=fixture-only')
+        e=parse_receipt(raw)
+        self.assertEqual(e['event_type'],'pending')
+        self.assertTrue(e['review_required'])
+        self.assertNotIn('fixture-only',str(e))
+
+    def test_completion_link_in_normal_subject_pending(self):
+        raw=email_fixture('Solicitud en Indeed: Python junior','Tu solicitud ha sido enviada. https://apply.indeed.com/indeedapply/finishAppRedirect?token=fixture-only')
+        self.assertEqual(parse_receipt(raw)['event_type'],'pending')
+
+    def test_attached_forwarded_email_is_not_confirmation(self):
+        m=BytesParser(policy=policy.default).parsebytes(email_fixture('Solicitud en Indeed: Python','Borrador sin confirmar.'))
+        inner=BytesParser(policy=policy.default).parsebytes(email_fixture('Solicitud en Indeed: Otro','Tu solicitud ha sido enviada. https://es.indeed.com/viewjob?jk=0123456789abcdef'))
+        m.add_attachment(inner)
+        e=parse_receipt(m.as_bytes())
+        self.assertEqual(e['event_type'],'pending')
+        self.assertIsNone(e['job_url'])
+
+    def test_gmail_search_includes_kit_and_uses_readonly_peek(self):
+        raw=email_fixture('[Kit Empleo] Resumen de tu postulación "Python Junior"','Resumen de tu postulación. https://www.kitempleo.es/empleo/123456789/',sender='no-reply@tivrin.com',auth='tivrin.com')
+        client=Mock(); factory=Mock(); factory.return_value.__enter__=Mock(return_value=client); factory.return_value.__exit__=Mock(return_value=False)
+        client.select.return_value=('OK',[b'1'])
+        def fake_uid(action,*args):
+            if action=='search':
+                self.assertIn('subject:resumen',args[-1])
+                self.assertTrue(args[-1].isascii())
+                return 'OK',[b'123 124']
+            if action=='fetch':
+                self.assertEqual(args[-1],'(BODY.PEEK[])')
+                return 'OK',[(b'fixture',raw)]
+            self.fail(f'Unexpected write action: {action}')
+        client.uid.side_effect=fake_uid
+        events=scan_gmail('fixture@example.invalid','fixture',days=2,imap_factory=factory)
+        self.assertEqual(len(events),1)
+        self.assertEqual(events[0]['event_type'],'ack')
+        client.select.assert_called_once_with('INBOX',readonly=True)
+        self.assertEqual(client.uid.call_count,3)
+
+    def test_gmail_aborts_incomplete_fetch(self):
+        raw=email_fixture('Solicitud en Indeed: Python','Tu solicitud ha sido enviada.')
+        client=Mock(); factory=Mock(); factory.return_value.__enter__=Mock(return_value=client); factory.return_value.__exit__=Mock(return_value=False)
+        client.select.return_value=('OK',[b'2'])
+        client.uid.side_effect=[('OK',[b'123 124']),('OK',[(b'fixture',raw)]),('NO',[])]
+        with self.assertRaises(RuntimeError):
+            scan_gmail('fixture@example.invalid','fixture',days=2,imap_factory=factory)
 
     def test_multiple_urls_ambiguous(self):
         e=parse_receipt(email_fixture("Solicitud en Indeed: Python","Tu solicitud ha sido enviada. https://es.indeed.com/viewjob?jk=0123456789abcdef https://es.indeed.com/viewjob?jk=abcdef1234567890"))

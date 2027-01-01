@@ -1,6 +1,6 @@
 import { Router } from 'express';
 import { createHash, randomUUID } from 'node:crypto';
-import { requireOwner, requireOwnerSession } from '../middleware/auth';
+import { apiKeyValida, requireOwner, requireOwnerSession } from '../middleware/auth';
 import { foldApplications, validateApplicationEvent, EVENT_TYPES, type ApplicationEvent, type EventType } from '../services/applicationLedger.service';
 import { insertApplicationEvents, readApplicationEvents, readLegacyApplications } from '../db/applicationLedger.repository';
 
@@ -18,9 +18,14 @@ router.post('/applications/events',requireOwner,async (req,res)=>{
     const rows: unknown=req.body?.events;
     if (!Array.isArray(rows)||rows.length===0||rows.length>100) return res.status(400).json({error:'Envía entre 1 y 100 eventos'});
     const valid:ApplicationEvent[]=[];
+    const ingestionKey = apiKeyValida(req.get('x-api-key'));
     for(const row of rows){
         const event=validateApplicationEvent(row);
         if(!event) return res.status(400).json({error:'Evento inválido; ningún registro guardado'});
+        // La automatización solo registra resultados que el lector de acuses
+        // puede producir. Los cambios manuales requieren sesión de propietario.
+        if(ingestionKey && (event.source==='manual' || !['ack','pending','test','interview','rejected'].includes(event.event_type)))
+            return res.status(403).json({error:'La clave de ingesta no permite registrar cambios manuales'});
         valid.push(event);
     }
     const unique=[...new Map(valid.map(e=>[e.event_key,e])).values()];

@@ -51,8 +51,9 @@ export function canonicalJobUrl(value: unknown): { key: string; url: string } | 
             if (id) return { key: 'linkedin:' + id, url: 'https://www.linkedin.com/jobs/view/' + id + '/' };
         }
         if (/(^|\.)indeed\.com$/.test(host) && u.pathname.replace(/\/$/, '') === '/viewjob') {
-            const id = u.searchParams.get('jk');
-            if (id && /^[a-f0-9]{16}$/i.test(id)) return { key: 'indeed:' + id.toLowerCase(), url: 'https://es.indeed.com/viewjob?jk=' + id.toLowerCase() };
+            const ids = u.searchParams.getAll('jk');
+            const id = ids[0];
+            if (ids.length === 1 && id && /^[a-f0-9]{16}$/i.test(id)) return { key: 'indeed:' + id.toLowerCase(), url: 'https://es.indeed.com/viewjob?jk=' + id.toLowerCase() };
         }
         if (/(^|\.)kitempleo\.es$/.test(host)) {
             const id = u.pathname.match(/^\/empleo\/(\d{5,20})(?:\/[^/]+)?\/?$/)?.[1];

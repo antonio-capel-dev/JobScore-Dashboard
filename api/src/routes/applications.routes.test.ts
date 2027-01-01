@@ -2,7 +2,7 @@ import {afterEach,beforeEach,describe,it,expect,vi} from 'vitest';
 import express from 'express';
 import type {Server} from 'node:http';
 import type {AddressInfo} from 'node:net';
-import {syntheticEventKey} from '../services/applicationLedger.service';
+import {syntheticEventKey,validateApplicationEvent,foldApplications} from '../services/applicationLedger.service';
 const {getUser,readEvents,readLegacy,insert}=vi.hoisted(()=>({getUser:vi.fn(),readEvents:vi.fn(),readLegacy:vi.fn(),insert:vi.fn()}));
 vi.mock('../db/supabaseClient',()=>({supabase:{auth:{getUser}}}));
 vi.mock('../db/applicationLedger.repository',()=>({readApplicationEvents:readEvents,readLegacyApplications:readLegacy,insertApplicationEvents:insert}));
@@ -48,5 +48,36 @@ describe('rutas privadas con HTTP y repositorio simulado',()=>{
     expect(await r.json()).toEqual({received:2,saved:1,duplicates:1});
     expect(insert).toHaveBeenCalledOnce();
     expect(insert.mock.calls[0][0][0].job_url).toBe('https://es.indeed.com/viewjob?jk=0123456789abcdef');
+ });
+ it('la clave de ingesta no registra eventos manuales y no escribe un lote parcial',async()=>{
+    const manual={...fixture,event_key:syntheticEventKey('manual'),source:'manual',event_type:'sent'};
+    const r=await fetch(base+'/applications/events',{method:'POST',headers:{'Content-Type':'application/json','x-api-key':'fake-fixture-only'},body:JSON.stringify({events:[fixture,manual]})});
+    expect(r.status).toBe(403);expect(insert).not.toHaveBeenCalled();
+    const owner=await fetch(base+'/applications/events',{method:'POST',headers:{Authorization:'Bearer owner','Content-Type':'application/json'},body:JSON.stringify({events:[manual]})});
+    expect(owner.status).toBe(200);expect(insert).toHaveBeenCalledOnce();
+ });
+ it('una clave de ingesta tampoco puede crear un evento de oferta recibida',async()=>{
+    const r=await fetch(base+'/applications/events',{method:'POST',headers:{'Content-Type':'application/json','x-api-key':'fake-fixture-only'},body:JSON.stringify({events:[{...fixture,event_type:'offer'}]})});
+    expect(r.status).toBe(403);expect(insert).not.toHaveBeenCalled();
+ });
+ it('corregir un acuse sin enlace conserva un solo proceso y exige sesión propietaria',async()=>{
+    const pending=validateApplicationEvent({...fixture,event_type:'pending',job_url:null})!;
+    readEvents.mockResolvedValue([pending]);
+    const url=base+'/applications/'+encodeURIComponent(pending.process_key)+'/status';
+    const body=JSON.stringify({stage:'sent'});
+    expect((await fetch(url,{method:'POST',headers:{'Content-Type':'application/json','x-api-key':'fake-fixture-only'},body})).status).toBe(401);
+    expect((await fetch(url,{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer other'},body})).status).toBe(403);
+    expect(insert).not.toHaveBeenCalled();
+    const r=await fetch(url,{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer owner'},body});
+    expect(r.status).toBe(200);
+    const events=[pending,...insert.mock.calls[0][0]];
+    expect(foldApplications(events)).toMatchObject([{key:pending.process_key,event_count:2,stage:'sent',review_required:true}]);
+ });
+ it('una fase inválida o un proceso ausente no crea eventos',async()=>{
+    const url=base+'/applications/'+encodeURIComponent('unlinked:'+syntheticEventKey('missing'))+'/status';
+    const send=(stage:string)=>fetch(url,{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer owner'},body:JSON.stringify({stage})});
+    expect((await send('ack')).status).toBe(400);
+    expect((await send('interview')).status).toBe(404);
+    expect(insert).not.toHaveBeenCalled();
  });
 });

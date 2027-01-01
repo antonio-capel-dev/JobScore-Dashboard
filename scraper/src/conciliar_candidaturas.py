@@ -24,6 +24,12 @@ DOMAINS = {
     "linkedin.com": "linkedin", "kitempleo.es": "kitempleo",
     "tivrin.com": "kitempleo", "hibob.com": "hibob", "ciklum.com": "ciklum",
 }
+# ASCII deliberadamente: la búsqueda IMAP no admite tildes sin negociar UTF-8.
+# Kit Empleo usa «Resumen de tu postulación» en el asunto.
+GMAIL_QUERY = ('{from:indeed.com from:indeedemail.com from:linkedin.com from:kitempleo.es '
+               'from:tivrin.com from:hibob.com from:ciklum.com} '
+               '{subject:solicitud subject:candidatura subject:application subject:postulacion '
+               'subject:applying subject:resumen}')
 
 class TextAndLinks(HTMLParser):
     def __init__(self):
@@ -84,24 +90,35 @@ def _sender_domain(message):
     return None
 
 def _authenticated(message, domain):
-    # Solo resultado de autenticación del servidor Gmail y dominio alineado.
-    # Si falta o no coincide, se conserva como no verificado, no se confirma.
+    # Solo el primer resultado de autenticación añadido por Gmail. No se debe
+    # buscar un «pass» en cabeceras posteriores introducidas por un remitente.
+    # Esta comprobación presupone MIME leído del buzón de Gmail de confianza.
     headers = message.get_all("Authentication-Results", [])
-    for header in headers:
-        value = str(header).lower()
-        if not value.lstrip().startswith("mx.google.com;"):
-            continue
-        for match in re.finditer(r"dmarc=pass[^;]*header\.from=([a-z0-9.-]+)", value):
-            authenticated = match.group(1).rstrip(".")
-            if authenticated == domain or authenticated.endswith("." + domain):
-                return True
-    return False
+    if not headers:
+        return False
+    value = str(headers[0]).lower().strip()
+    if not value.startswith("mx.google.com;"):
+        return False
+    matches = re.findall(r"(?:^|;)\s*dmarc=(pass|fail|none|temperror|permerror|bestguesspass)\b[^;]*?\bheader\.from=([a-z0-9.-]+)",value)
+    if len(matches) != 1:
+        return False
+    result, authenticated = matches[0]
+    authenticated = authenticated.rstrip(".")
+    return result == "pass" and (authenticated == domain or authenticated.endswith("." + domain))
+
+def _message_parts(part):
+    # No inspeccionar mensajes reenviados como adjuntos ni sus partes hijas.
+    if part.get_content_disposition() == "attachment" or part.get_content_maintype() == "message":
+        return
+    if part.is_multipart():
+        for child in part.iter_parts():
+            yield from _message_parts(child)
+    else:
+        yield part
 
 def _content(message):
     text, links = [], []
-    for part in message.walk():
-        if part.get_content_disposition() == "attachment":
-            continue
+    for part in _message_parts(message):
         kind = part.get_content_type()
         if kind in {"text/plain", "text/html"}:
             try:
@@ -125,6 +142,16 @@ def _safe_label(value, limit):
     if not value or len(value) > limit or "@" in value or "https://" in value.lower():
         return None
     return value
+
+def _indeed_completion_link(link):
+    try:
+        u = urlsplit(unescape(link))
+        host = u.hostname or ""
+        return (u.scheme == "https" and not u.username and not u.password and not u.port
+                and (host == "indeed.com" or host.endswith(".indeed.com"))
+                and "finishappredirect" in u.path.lower().split("/"))
+    except ValueError:
+        return False
 
 def parse_receipt(raw: bytes) -> dict | None:
     message = BytesParser(policy=policy.default).parsebytes(raw)
@@ -167,10 +194,15 @@ def parse_receipt(raw: bytes) -> dict | None:
     # El estado se determina por confirmaciones explícitas en el cuerpo.
     # Respuestas ambiguas requieren revisión humana y no adelantan el Kanban.
     receipt = bool(re.search(r"(?i)(tu solicitud ha sido enviada|your application (?:was|has been) received|received your application|thank you for applying to the|resumen de tu postulación)",body))
-    stage = "ack" if receipt and _authenticated(message, domain) else "pending"
+    authenticated = _authenticated(message, domain)
+    # Un acuse de Indeed con acción pendiente no acredita la finalización
+    # de la candidatura externa, aunque diga que se ha enviado por Indeed.
+    needs_completion = source == "indeed" and subject_lower.startswith("completa tu solicitud")
+    needs_completion = needs_completion or (source == "indeed" and any(_indeed_completion_link(link) for link in links))
+    stage = "ack" if receipt and authenticated and not needs_completion else "pending"
     # Estados más avanzados solo con texto inequívoco y remitente autenticado.
     # Si el enlace no identifica una oferta exacta, se mantiene para revisión.
-    if _authenticated(message, domain):
+    if authenticated and not needs_completion:
         if re.search(r"(?i)(we (?:will not|won.t) (?:move|be moving) forward with your application|hemos decidido no continuar con tu candidatura|no has sido seleccionado para el puesto)",body):
             stage="rejected"
         elif re.search(r"(?i)(we (?:would like to|are pleased to) invite you (?:to|for) an interview|te invitamos a una entrevista|queremos invitarte a una entrevista)",body):
@@ -208,8 +240,7 @@ def scan_gmail(account, password, days=7, limit=200, imap_factory=imaplib.IMAP4_
         if client.select("INBOX",readonly=True)[0]!="OK":
             raise RuntimeError("No se pudo abrir Gmail en solo lectura")
         # Acota a remitentes y asuntos laborales; vuelve a validar el remitente al parsear.
-        query = '{from:indeed.com from:indeedemail.com from:linkedin.com from:kitempleo.es from:tivrin.com from:hibob.com from:ciklum.com} {subject:solicitud subject:candidatura subject:application subject:postulacion subject:applying}'
-        status, result=client.uid("search", None, "SINCE", since, "X-GM-RAW", '"'+query+'"')
+        status, result=client.uid("search", None, "SINCE", since, "X-GM-RAW", '"'+GMAIL_QUERY+'"')
         if status!="OK":
             raise RuntimeError("No se pudo buscar confirmaciones laborales")
         uids=result[0].split()
