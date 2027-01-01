@@ -8,7 +8,7 @@
 - [x] Pruebas HTTP del control de acceso, repetición, enlace de una candidatura y motivo de cierre.
 - [x] Dos lecturas reales del conector de acuses en modo de solo lectura y sin importación.
 - [x] Migraciones en Supabase Staging independiente y con datos ficticios. RLS con acceso directo denegado a visitantes y autenticados. Repositorio real y usuario autenticado comprobados mediante test temporal con servicio de Supabase; eliminación posterior de las cuentas y la función temporales.
-- [ ] Verificar clientes externos de `GET /offers`: la sesión de propietario tiene acceso completo, una clave de ingesta solo recibe hechos de las ofertas; el catálogo real ya no se ofrece de forma anónima. No enviar claves ni cambiar tareas activas durante la revisión. El frontend público (demo) no depende del endpoint real.
+- [ ] Verificar clientes externos de `GET /offers`: la sesión de propietario tiene acceso completo, una clave de ingesta solo recibe hechos de las ofertas; el catálogo real ya no se ofrece de forma anónima. El seguimiento automatizado debe usar `GET /applications/summary` con una credencial separada de solo lectura. No enviar claves ni cambiar tareas activas durante la revisión. El frontend público (demo) no depende del endpoint real.
 - [x] Comprobación previa en solo lectura: `application_events` aún no existe en producción y `offers` conserva los ocho campos legacy esperados. Repetir la verificación inmediatamente antes de migrar.
 - [ ] Confirmar plan de despliegue del backend en Render y frontend en Vercel, variables y permisos ya configurados. No activar servicios de pago.
 

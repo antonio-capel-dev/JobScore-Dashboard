@@ -1,10 +1,16 @@
 import { Router } from 'express';
 import { createHash, randomUUID } from 'node:crypto';
-import { apiKeyValida, requireOwner, requireOwnerSession } from '../middleware/auth';
-import { canonicalJobUrl, createLinkEvent, foldApplications, validateApplicationEvent, EVENT_TYPES, type ApplicationEvent, type EventType } from '../services/applicationLedger.service';
+import { apiKeyValida, requireOwner, requireOwnerSession, requireTracking } from '../middleware/auth';
+import { canonicalJobUrl, createLinkEvent, foldApplications, trackingSummary, validateApplicationEvent, EVENT_TYPES, type ApplicationEvent, type EventType } from '../services/applicationLedger.service';
 import { insertApplicationEvents, readApplicationEvents, readLegacyApplications } from '../db/applicationLedger.repository';
 
 const router = Router();
+router.get('/applications/summary',requireTracking,async(_req,res)=>{
+    try{
+        const [events,legacy]=await Promise.all([readApplicationEvents(false),readLegacyApplications(false)]);
+        return res.json({applications:trackingSummary(foldApplications(events,legacy))});
+    }catch{return res.status(503).json({error:'Resumen no disponible'});}
+});
 // La clave de ingesta permite registrar, pero no leer el historial privado.
 router.get('/applications',requireOwnerSession,async (_req,res)=>{
     try{

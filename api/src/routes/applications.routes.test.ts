@@ -16,6 +16,7 @@ describe('rutas privadas con HTTP y repositorio simulado',()=>{
  beforeEach(async()=>{
     vi.stubEnv('OWNER_EMAILS','owner@example.invalid');
     vi.stubEnv('INGEST_API_KEY','fake-fixture-only');
+    vi.stubEnv('TRACKING_API_KEY','fake-tracking-only');
     getUser.mockImplementation(async (token:string)=>({data:{user:{email:token==='owner'?'owner@example.invalid':'other@example.invalid'}},error:null}));
     readEvents.mockResolvedValue([]);readLegacy.mockResolvedValue([]);insert.mockResolvedValue(1);
     const app=express();app.use(express.json());app.use(router);
@@ -30,6 +31,30 @@ describe('rutas privadas con HTTP y repositorio simulado',()=>{
     expect((await fetch(base+'/applications')).status).toBe(401);
     expect((await fetch(base+'/applications',{headers:{'x-api-key':'fake-fixture-only'}})).status).toBe(401);
     expect((await fetch(base+'/applications',{headers:{Authorization:'Bearer other'}})).status).toBe(403);
+    expect(readEvents).not.toHaveBeenCalled();
+ });
+ it('resumen: solo la credencial separada recibe campos mínimos sin notas ni razones y no escribe',async()=>{
+    const event=validateApplicationEvent({...fixture,event_type:'rejected'})!;
+    readEvents.mockResolvedValue([{...event,rejection_reason:'PRIVATE_FIXTURE'}]);
+    readLegacy.mockResolvedValue([{id:1,empresa:'Demo',titulo_puesto:'Prueba',url_oferta:fixture.job_url,estado_candidatura:'descartada',estado_actualizado_en:null,fuente:'Indeed',notas:'PRIVATE_FIXTURE'}]);
+    for(const headers of [{},{'x-api-key':'fake-fixture-only'},{'x-tracking-key':'invalid'},{Authorization:'Bearer owner'}] as Record<string,string>[]){
+        expect((await fetch(base+'/applications/summary',{headers})).status).toBe(401);
+    }
+    expect(readEvents).not.toHaveBeenCalled();
+    const headers={'x-tracking-key':'fake-tracking-only'};
+    const r=await fetch(base+'/applications/summary',{headers});expect(r.status).toBe(200);expect(r.headers.get('cache-control')).toBe('private, no-store');
+    const data=await r.json();expect(data.applications).toHaveLength(1);
+    expect(Object.keys(data.applications[0]).sort()).toEqual(['key','employer','title','portals','stage','sent_at','updated_at','review_required','url'].sort());
+    expect(JSON.stringify(data)).not.toContain('PRIVATE_FIXTURE');expect(readEvents).toHaveBeenCalledWith(false);expect(readLegacy).toHaveBeenCalledWith(false);
+    expect((await fetch(base+'/applications',{headers})).status).toBe(401);
+    expect((await fetch(base+'/applications/events',{method:'POST',headers:{...headers,'Content-Type':'application/json'},body:JSON.stringify({events:[fixture]})})).status).toBe(401);
+    expect(insert).not.toHaveBeenCalled();
+ });
+ it('no permite que la clave de seguimiento coincida con la de ingesta ni que falte configuración',async()=>{
+    vi.stubEnv('TRACKING_API_KEY','fake-fixture-only');
+    expect((await fetch(base+'/applications/summary',{headers:{'x-tracking-key':'fake-fixture-only'}})).status).toBe(401);
+    vi.stubEnv('TRACKING_API_KEY','');
+    expect((await fetch(base+'/applications/summary',{headers:{'x-tracking-key':'fake-tracking-only'}})).status).toBe(401);
     expect(readEvents).not.toHaveBeenCalled();
  });
  it('propietario puede leer, no-cache',async()=>{

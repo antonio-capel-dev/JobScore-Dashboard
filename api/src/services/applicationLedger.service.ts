@@ -207,5 +207,11 @@ export function foldApplications(events: ApplicationEvent[], legacy: LegacyAppli
     return [...cards.values()].map(c=>({...c,employer:conflictingTargets.has(c.key)?'No verificada':c.employer,review_required:c.review_required||!c.url||c.employer==='No verificada'||c.stage==='pending'||conflictingTargets.has(c.key)})).sort((a,b)=>(b.updated_at??'').localeCompare(a.updated_at??'')||a.key.localeCompare(b.key));
 }
 
+/** Contrato mínimo para asistentes: no exporta notas, motivos ni detalles de correo. */
+export function trackingSummary(cards:ApplicationCard[]){
+    return cards.map(c=>({key:c.key,employer:c.employer,title:c.title,portals:c.portals,stage:c.stage,
+        sent_at:c.sent_at,updated_at:c.updated_at,review_required:c.review_required,url:c.url}));
+}
+
 /** Crea una observación reproducible para fixtures sin información personal. */
 export function syntheticEventKey(value:string):string {return sha(value);}

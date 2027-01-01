@@ -38,7 +38,8 @@ Despliegue en producción: [https://job-score-dashboard-5wux.vercel.app](https:/
 | :--- | :--- |
 | Visitante o cuenta ajena | Demo interactiva con datos ficticios; sin lectura de ofertas reales ni candidaturas. |
 | Propietario (sesión de Supabase con un email de `OWNER_EMAILS`) | Ver todo, editar fases y notas, subir CSV, purgar ofertas y lanzar el pipeline. |
-| Ingesta automatizada (cabecera `x-api-key` con `INGEST_API_KEY`) | Ingesta autorizada; lectura del catálogo limitada a campos de oferta permitidos. No puede leer el registro privado de candidaturas ni realizar su vinculación manual. |
+| Ingesta automatizada (cabecera `x-api-key` con `INGEST_API_KEY`) | Ingesta autorizada; lectura del catálogo limitada a campos de oferta permitidos. No puede leer el registro privado, editar notas, purgar ni realizar vinculación manual. |
+| Asistente de seguimiento (`x-tracking-key` con `TRACKING_API_KEY`) | Lectura mínima de procesos y fases mediante `/applications/summary`; sin notas, motivos de rechazo, datos del correo ni escrituras. La clave debe ser distinta de la de ingesta. |
 
 - La API valida el token de Supabase en cada escritura (`api/src/middleware/auth.ts`) y falla en cerrado: si `OWNER_EMAILS` e `INGEST_API_KEY` no están configuradas, rechaza todas las escrituras.
 - La tabla `offers` tiene Row Level Security activado y sin políticas (`api/db/migrations/0005_enable_rls_offers.sql`): la clave pública de Supabase no da acceso directo a los datos. La API usa la `service_role` key y el frontend nunca consulta la tabla.
@@ -95,6 +96,8 @@ CRON_SCHEDULE="0 8 * * *"
 # Acceso de escritura: sin estas dos variables la API rechaza todas las escrituras
 OWNER_EMAILS=tu_email_de_login@ejemplo.com
 INGEST_API_KEY=clave_aleatoria_larga
+# Opcional, generar una clave diferente para seguimiento; sin configurar, acceso cerrado
+TRACKING_API_KEY=
 ```
 
 ### Scraper (`scraper/.env`)

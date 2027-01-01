@@ -383,6 +383,12 @@ export async function updateOfferStatus(req: Request, res: Response) {
     const estado = req.body.estado_candidatura;
     const notas = req.body.notas;
 
+    // La clave de ingesta ya no puede leer notas antiguas. No permitimos que
+    // una automatización las sobrescriba a ciegas ni las borre con null.
+    if(notas!==undefined&&apiKeyValida(req.get('x-api-key'))){
+        return res.status(403).json({error:'Las notas solo se editan mediante la sesión del propietario'});
+    }
+
     const estadoAceptado = estado === undefined || estado === null || estado === '' || esEstadoValido(estado);
     if (!estadoAceptado) {
         return res.status(400).json({

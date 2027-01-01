@@ -37,4 +37,10 @@ describe('catálogo real y rol: pruebas HTTP sin contacto externo',()=>{
         getUser.mockRejectedValue(new Error('simulated outage'));const headers={Authorization:'Bearer owner'};
         expect((await fetch(base+'/auth/role',{headers})).status).toBe(503);expect((await fetch(base+'/offers',{headers})).status).toBe(503);expect(readOffers).not.toHaveBeenCalled();
     });
+    it('una clave de ingesta no convierte al radar en administrador de notas, purga o kits',async()=>{
+        const headers={'x-api-key':'fixture-ingest','Content-Type':'application/json'};
+        for(const [method,path] of [['PATCH','/offers/1/status'],['POST','/offers/manual'],['DELETE','/offers/purge'],['POST','/offers/1/kit']]){
+            const r=await fetch(base+path,{method,headers,body:'{}'});expect(r.status).toBe(401);
+        }
+    });
 });

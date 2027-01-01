@@ -121,7 +121,7 @@ describe('offers.controller', () => {
 
         it('permite actualizar solo notas sin tocar el estado', async () => {
             vi.mocked(actualizarEstadoCandidatura).mockResolvedValue(null);
-            const req = { params: { id: '15' }, body: { notas: 'Buen ambiente en el equipo' } } as unknown as Request;
+            const req = { params: { id: '15' }, body: { notas: 'Buen ambiente en el equipo' },get:()=>undefined } as unknown as Request;
             const res = mockRes();
 
             await updateOfferStatus(req, res as unknown as Response);
@@ -129,6 +129,15 @@ describe('offers.controller', () => {
             expect(res.statusCode).toBe(200);
             expect(actualizarEstadoCandidatura).toHaveBeenCalledWith(15, undefined, 'Buen ambiente en el equipo');
             expect(res.body).toEqual({ mensaje: 'Oferta actualizada con éxito' });
+        });
+        it('la clave de ingesta no puede sobrescribir o borrar notas existentes ni editar fase en un lote mixto',async()=>{
+            vi.mocked(apiKeyValida).mockReturnValue(true);
+            for(const notes of ['reemplazo',null]){
+                const req={params:{id:'15'},body:{notas:notes,estado_candidatura:'enviada'},get:()=> 'fixture-key'} as unknown as Request;
+                const res=mockRes();await updateOfferStatus(req,res as unknown as Response);
+                expect(res.statusCode).toBe(403);
+            }
+            expect(actualizarEstadoCandidatura).not.toHaveBeenCalled();
         });
     });
 
