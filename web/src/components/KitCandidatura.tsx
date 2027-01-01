@@ -84,6 +84,7 @@ export function KitCandidatura({ oferta }: KitCandidaturaProps) {
         setCargando(true);
         setError(null);
         try {
+            if(!supabase)throw new Error('Inicia sesión para preparar el kit.');
             const { data } = await supabase.auth.getSession();
             const token = data.session?.access_token;
             if (!token) throw new Error('Inicia sesión para preparar el kit.');

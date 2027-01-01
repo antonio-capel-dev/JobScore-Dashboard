@@ -36,6 +36,7 @@ vi.mock('../services/scoring.service', async (importOriginal) => {
 });
 
 vi.mock('../middleware/auth', () => ({
+    apiKeyValida: vi.fn(),
     identificarSolicitante: vi.fn(),
 }));
 
@@ -43,6 +44,7 @@ import {
     createManualOffer,
     getDecisionInbox,
     getOffers,
+    getRole,
     leerFiltroListado,
     updateOfferStatus,
     uploadOffersCsv,
@@ -59,7 +61,7 @@ import { leerEntradasDecision } from '../db/offerInbox.repository';
 import { leerIngestasRecientes, registrarIngestas } from '../db/ingestionRuns.repository';
 import { capturarOfertas } from '../services/pipeline.service';
 import { scoreOffer } from '../services/scoring.service';
-import { identificarSolicitante } from '../middleware/auth';
+import { apiKeyValida, identificarSolicitante } from '../middleware/auth';
 
 function mockRes() {
     const res = {
@@ -88,6 +90,7 @@ function mockRes() {
 describe('offers.controller', () => {
     beforeEach(() => {
         vi.clearAllMocks();
+        vi.mocked(apiKeyValida).mockReturnValue(false);
     });
 
     describe('updateOfferStatus', () => {
@@ -118,7 +121,7 @@ describe('offers.controller', () => {
 
         it('permite actualizar solo notas sin tocar el estado', async () => {
             vi.mocked(actualizarEstadoCandidatura).mockResolvedValue(null);
-            const req = { params: { id: '15' }, body: { notas: 'Buen ambiente en el equipo' } } as unknown as Request;
+            const req = { params: { id: '15' }, body: { notas: 'Buen ambiente en el equipo' },get:()=>undefined } as unknown as Request;
             const res = mockRes();
 
             await updateOfferStatus(req, res as unknown as Response);
@@ -126,6 +129,15 @@ describe('offers.controller', () => {
             expect(res.statusCode).toBe(200);
             expect(actualizarEstadoCandidatura).toHaveBeenCalledWith(15, undefined, 'Buen ambiente en el equipo');
             expect(res.body).toEqual({ mensaje: 'Oferta actualizada con éxito' });
+        });
+        it('la clave de ingesta no puede sobrescribir o borrar notas existentes ni editar fase en un lote mixto',async()=>{
+            vi.mocked(apiKeyValida).mockReturnValue(true);
+            for(const notes of ['reemplazo',null]){
+                const req={params:{id:'15'},body:{notas:notes,estado_candidatura:'enviada'},get:()=> 'fixture-key'} as unknown as Request;
+                const res=mockRes();await updateOfferStatus(req,res as unknown as Response);
+                expect(res.statusCode).toBe(403);
+            }
+            expect(actualizarEstadoCandidatura).not.toHaveBeenCalled();
         });
     });
 
@@ -273,7 +285,7 @@ describe('offers.controller', () => {
         });
     });
 
-    describe('getOffers (visibilidad de estado_actualizado_en)', () => {
+    describe('getOffers (catálogo privado)', () => {
         const filaBd = {
             id: 1,
             titulo_puesto: 'Junior Data Engineer',
@@ -282,33 +294,60 @@ describe('offers.controller', () => {
             estado_candidatura: 'enviada',
             estado_actualizado_en: '2026-12-01T08:00:00.000Z',
             notas: 'Privada',
+            recomendacion: 'Estratégica',
+            brecha_principal: 'Privada',
+            columna_futura: 'No divulgar',
         };
+        const req={get:()=>undefined,query:{}} as unknown as Request;
 
         it('devuelve estado_actualizado_en para el propietario', async () => {
             vi.mocked(obtenerOfertas).mockResolvedValue([filaBd]);
             vi.mocked(identificarSolicitante).mockResolvedValue('propietario');
             const res = mockRes();
 
-            await getOffers({} as Request, res as unknown as Response);
+            await getOffers(req, res as unknown as Response);
 
             expect(res.body).toEqual([filaBd]);
+            expect(res.headers['Cache-Control']).toBe('private, no-store');
+            expect(identificarSolicitante).toHaveBeenCalledWith(req,false);
         });
 
-        it('oculta estado_actualizado_en, estado_candidatura y notas en la vista pública', async () => {
+        it('no consulta ni devuelve ofertas reales al visitante', async () => {
             vi.mocked(obtenerOfertas).mockResolvedValue([filaBd]);
             vi.mocked(identificarSolicitante).mockResolvedValue('anonimo');
             const res = mockRes();
 
-            await getOffers({} as Request, res as unknown as Response);
+            await getOffers(req, res as unknown as Response);
 
-            expect(res.body).toEqual([
-                {
-                    ...filaBd,
-                    estado_candidatura: null,
-                    estado_actualizado_en: null,
-                    notas: null,
-                },
-            ]);
+            expect(res.statusCode).toBe(401);
+            expect(obtenerOfertas).not.toHaveBeenCalled();
+            expect(res.headers['Cache-Control']).toBe('private, no-store');
+        });
+        it('una cuenta autenticada ajena no es dueña',async()=>{
+            vi.mocked(identificarSolicitante).mockResolvedValue('otro');
+            const res=mockRes();await getOffers(req,res as unknown as Response);
+            expect(res.statusCode).toBe(403);expect(obtenerOfertas).not.toHaveBeenCalled();
+        });
+        it('la clave de ingesta solo recibe campos de oferta permitidos',async()=>{
+            vi.mocked(apiKeyValida).mockReturnValue(true);
+            vi.mocked(identificarSolicitante).mockResolvedValue('anonimo');
+            vi.mocked(obtenerOfertas).mockResolvedValue([filaBd]);
+            const res=mockRes();await getOffers(req,res as unknown as Response);
+            expect(res.body).toEqual([{id:1,titulo_puesto:'Junior Data Engineer',empresa:'DataCo'}]);
+        });
+        it('un error de autenticación falla en cerrado',async()=>{
+            vi.mocked(identificarSolicitante).mockRejectedValueOnce(new Error('auth unavailable'));
+            const res=mockRes();await getOffers(req,res as unknown as Response);
+            expect(res.statusCode).toBe(503);expect(obtenerOfertas).not.toHaveBeenCalled();
+        });
+        it('el rol de la web exige sesión propietaria y no acepta la clave de ingesta',async()=>{
+            vi.mocked(apiKeyValida).mockReturnValue(true);
+            vi.mocked(identificarSolicitante).mockResolvedValue('anonimo');
+            const visitor=mockRes();await getRole(req,visitor as unknown as Response);
+            expect(visitor.body).toEqual({role:'visitor'});expect(identificarSolicitante).toHaveBeenCalledWith(req,false);
+            vi.mocked(identificarSolicitante).mockResolvedValue('propietario');
+            const owner=mockRes();await getRole(req,owner as unknown as Response);
+            expect(owner.body).toEqual({role:'owner'});expect(owner.headers['Cache-Control']).toBe('private, no-store');
         });
     });
 

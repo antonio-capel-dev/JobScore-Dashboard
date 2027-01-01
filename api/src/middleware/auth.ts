@@ -28,6 +28,22 @@ export function apiKeyValida(recibida: string | undefined): boolean {
     return a.length === b.length && timingSafeEqual(a, b);
 }
 
+/** Credencial separada y de solo lectura para el asistente de seguimiento.
+ * Una configuración vacía o igual que la clave de ingesta falla en cerrado.
+ */
+export function trackingKeyValida(recibida:string|undefined):boolean {
+    const esperada=process.env.TRACKING_API_KEY;
+    if(!esperada||!recibida||esperada===process.env.INGEST_API_KEY)return false;
+    const a=Buffer.from(recibida);const b=Buffer.from(esperada);
+    return a.length===b.length&&timingSafeEqual(a,b);
+}
+export function requireTracking(req:Request,res:Response,next:NextFunction){
+    res.setHeader('Cache-Control','private, no-store');
+    res.setHeader('Vary','x-tracking-key');
+    if(!trackingKeyValida(req.get('x-tracking-key')))return res.status(401).json({error:'Se requiere credencial de seguimiento'});
+    return next();
+}
+
 function extraerBearer(cabecera: string | undefined): string | null {
     const coincidencia = cabecera?.match(/^Bearer\s+(\S+)$/i);
     return coincidencia ? coincidencia[1] : null;

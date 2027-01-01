@@ -1,6 +1,7 @@
 import { useEffect, useState, useCallback, useRef } from 'react';
 import type { Session } from '@supabase/supabase-js';
 import type { Offer } from '../types/offer';
+import { crearOfertasDemo } from '../data/demoOffers';
 import {
     createManualOffer,
     fetchOffers,
@@ -10,8 +11,8 @@ import {
 
 export function useOffers(session: Session | null) {
     const [error, setError] = useState<string | null>(null);
-    const [offers, setOffers] = useState<Offer[]>([]);
-    const [cargando, setCargando] = useState<boolean>(true);
+    const [offers, setOffers] = useState<Offer[]>(()=>session?[]:crearOfertasDemo());
+    const [cargando, setCargando] = useState<boolean>(!!session);
 
     // Supabase renueva el token cada hora: lo guardamos en una ref para no recargar las ofertas en cada renovación
     const tokenRef = useRef<string | null>(session?.access_token ?? null);
@@ -22,6 +23,7 @@ export function useOffers(session: Session | null) {
     }, [session]);
 
     const recargarOfertas = useCallback(async () => {
+        if(!tokenRef.current){setOffers(crearOfertasDemo());setError(null);setCargando(false);return;}
         setCargando(true);
         setError(null);
         try {
@@ -38,6 +40,9 @@ export function useOffers(session: Session | null) {
     // Recarga al entrar o salir de la sesión: el propietario recibe además fases, fecha de estado y notas
     useEffect(() => {
         let cancelado = false;
+        // El Dashboard se remonta y borra todos sus estados al cambiar entre
+        // propietario y demo. La zona pública no toca el endpoint real.
+        if(!usuarioId) return;
         fetchOffers(tokenRef.current)
             .then((data) => {
                 if (!cancelado) {

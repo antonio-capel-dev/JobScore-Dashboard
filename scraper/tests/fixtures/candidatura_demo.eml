@@ -1,0 +1,10 @@
+From: alerts@indeed.com
+To: ejemplo@example.invalid
+Subject: Solicitud en Indeed: Python Junior (FICTICIA)
+Date: Fri, 01 Jan 2027 15:00:00 +0100
+Message-ID: <synthetic-demo-1@example.invalid>
+Authentication-Results: mx.google.com; dmarc=pass header.from=indeed.com
+Content-Type: text/plain; charset=utf-8
+
+Tu solicitud ha sido enviada. Ejemplo inventado, no es una candidatura real.
+https://es.indeed.com/viewjob?jk=0123456789abcdef&tracking=ficticio
