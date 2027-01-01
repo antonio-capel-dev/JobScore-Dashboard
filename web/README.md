@@ -8,7 +8,7 @@ Ver el README de la raíz del repo para la visión general del pipeline completo
 
 - React 19 + TypeScript + Vite
 - Tailwind CSS para estilos
-- Recharts para gráficas (pendiente de instalar)
+- Recharts para gráficas
 
 ## Cómo ejecutarlo
 
@@ -19,4 +19,4 @@ npm run dev
 
 ## Estado
 
-Scaffold limpio con Tailwind instalado. Sin componentes propios todavía.
+En producción: <https://job-score-dashboard-5wux.vercel.app>. Incluye la vista pública de solo lectura y la vista privada del propietario.
