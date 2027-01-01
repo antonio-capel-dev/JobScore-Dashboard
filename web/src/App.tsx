@@ -12,6 +12,7 @@ import { FilterBar } from './components/FilterBar';
 import { OffersTable } from './components/OffersTable';
 import { AnalyticsPanel } from './components/AnalyticsPanel';
 import { KanbanBoard } from './components/KanbanBoard';
+import { ApplicationBoard } from './components/ApplicationBoard';
 import { DecisionInbox } from './components/DecisionInbox';
 import { AuthModal } from './components/AuthModal';
 import { ManualOfferModal } from './components/ManualOfferModal';
@@ -22,7 +23,7 @@ function App() {
     const [session, setSession] = useState<Session | null>(null);
     const [mostrarLogin, setMostrarLogin] = useState(false);
     const [mostrarFeedback, setMostrarFeedback] = useState(false);
-    const [vistaActual, setVistaActual] = useState<'lista' | 'kanban'>('lista');
+    const [vistaActual, setVistaActual] = useState<'lista' | 'kanban' | 'candidaturas'>('lista');
     const [revisionBandeja, setRevisionBandeja] = useState(0);
     const [subiendoCsv, setSubiendoCsv] = useState(false);
     const [mensajeSubida, setMensajeSubida] = useState<string | null>(null);
@@ -129,7 +130,7 @@ function App() {
                 onCerrarSesion={() => void supabase.auth.signOut()}
             />
 
-            <FilterBar
+            {vista !== 'candidaturas' && <FilterBar
                 busquedaTexto={filtros.busquedaTexto}
                 onBusquedaChange={filtros.setBusquedaTexto}
                 modalidadSeleccionada={filtros.modalidadSeleccionada}
@@ -151,7 +152,7 @@ function App() {
                 conteoFiltrosActivos={filtros.conteoFiltrosActivos}
                 hayFiltrosActivos={filtros.hayFiltrosActivos}
                 onRestablecer={filtros.restablecerFiltros}
-            />
+            />}
 
             <main className="max-w-[1400px] mx-auto px-4 sm:px-6 py-4 pb-8 space-y-4">
                 {arrancandoServidor && (
@@ -170,9 +171,11 @@ function App() {
                     </div>
                 )}
 
-                {session && <DecisionInbox key={session.user.id} token={session.access_token} revision={revisionBandeja} />}
+                {session && vista !== 'candidaturas' && <DecisionInbox key={session.user.id} token={session.access_token} revision={revisionBandeja} />}
 
-                {vista === 'lista' ? (
+                {vista === 'candidaturas' && session ? (
+                    <ApplicationBoard key={session.user.id} token={session.access_token}/>
+                ) : vista === 'lista' ? (
                     <div className="grid grid-cols-1 xl:grid-cols-[minmax(0,1fr)_350px] gap-6 items-start">
                         <OffersTable
                             ofertas={filtros.ofertasFiltradas}

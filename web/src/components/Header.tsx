@@ -39,8 +39,8 @@ interface HeaderProps {
     onToggleFiltroTop: () => void;
     filtroRemotoActivo: boolean;
     onToggleFiltroRemoto: () => void;
-    vistaActual: 'lista' | 'kanban';
-    onCambiarVista: (vista: 'lista' | 'kanban') => void;
+    vistaActual: 'lista' | 'kanban' | 'candidaturas';
+    onCambiarVista: (vista: 'lista' | 'kanban' | 'candidaturas') => void;
     puedeExportar: boolean;
     onExportarCsv: () => void;
     subiendoCsv: boolean;
@@ -192,7 +192,12 @@ export function Header({
                                         }`}
                                     >
                                         <LayoutGrid className="w-3.5 h-3.5" strokeWidth={1.75} aria-hidden="true" />
-                                        <span>Kanban</span>
+                                        <span>Kanban ofertas</span>
+                                    </button>
+                                    <button type="button" onClick={() => onCambiarVista('candidaturas')}
+                                        aria-pressed={vistaActual === 'candidaturas'}
+                                        className={`inline-flex items-center gap-1 h-9 md:h-7 px-2.5 rounded-sm transition-colors ${vistaActual === 'candidaturas' ? 'bg-surface-elevated text-ink font-medium border border-border-strong' : 'text-ink-secondary hover:text-ink'}`}>
+                                        <span>Mis candidaturas</span>
                                     </button>
                                 </div>
 

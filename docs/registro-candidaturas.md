@@ -1,0 +1,65 @@
+# JobScore: registro privado de candidaturas (prototipo de revisión)
+**Fecha:** 1 de enero de 2027 · **Base de trabajo:** commit `6ef953d` de main.
+**Estado:** preparado y probado localmente; no se ha hecho commit/push, despliegue, migración real, lectura real de Gmail ni carga de candidaturas. No contiene acuses ni claves reales.
+
+## Qué problema resuelve
+Un radar de ofertas no equivale a un historial de candidaturas. Una oferta puede estar cerrada, ausente de un scraper o tener score bajo y, aun así, haberse solicitado. El registro privado es independiente de la clasificación, por lo que OpenClaw y el LLM pueden estar fuera de servicio sin impedir el seguimiento.
+
+```text
+Gmail (acuse laboral, solo lectura) / registro manual confirmado
+  → Python: extraer y canonizar datos mínimos
+  → API privada: validar, registrar eventos sin duplicados
+  → Supabase: tabla privada application_events
+  → React: Mis candidaturas (Kanban y estados independientes)
+```
+
+**Regla de oro:** guardar una candidatura no envía una candidatura. El acuse automático no es una respuesta humana. Sin identificador exacto queda por vincular; no forzamos una unión por empresa y título. Una oferta no verificada se conserva como pendiente, no se inventa el enlace.
+
+## Archivos nuevos y modificados (rutas relativas al repositorio)
+
+| Fichero | Qué hace y por qué |
+|---|---|
+| `scraper/src/conciliar_candidaturas.py` | Lector y parser de acuses, diferente al lector de alertas de Claude. Valida remitente y autenticación de Gmail, reconoce confirmaciones explícitas, conserva URL canónica e identificador hash, elimina parámetros personales y no guarda el MIME. Simulación por defecto; Gmail real y envío requieren flags diferentes. |
+| `scraper/tests/test_conciliar_candidaturas.py` | Prueba emails ficticios, reenvíos, borradores, acuses, correos falsificados, links ambiguos, reintentos y casos de entrevista con/sin ID. |
+| `scraper/tests/fixtures/candidatura_demo.eml` | Un correo completamente inventado para reproducir la simulación sin red. |
+| `api/src/services/applicationLedger.service.ts` | Tipos y reglas de negocio. `canonicalJobUrl` identifica ofertas, `validateApplicationEvent` valida sin conservar propiedades privadas, `foldApplications` construye la fase que ve el propietario a partir de eventos y datos antiguos. |
+| `api/src/services/applicationLedger.service.test.ts` | Pruebas de identidad, duplicados, cronología, datos inválidos y recuperación de registros anteriores por enlace exacto. |
+| `api/src/db/applicationLedger.repository.ts` | Persiste y lee solo eventos mínimos; lote con idempotencia por clave, paginación y errores explícitos. Lee también estados existentes de offers, sin modificarlos. |
+| `api/src/routes/applications.routes.ts` | GET privado (solo sesión del propietario), POST de eventos autorizado y POST de corrección manual de fase. El token de ingesta no sirve para leer candidaturas. |
+| `api/src/routes/applications.routes.test.ts` | Prueba HTTP real local con base simulada: propietario permitido, ajeno/anónimo y clave de ingesta sin lectura, lote inválido rechazado y deduplicación. |
+| `api/src/index.ts` | **Modificado:** monta las nuevas rutas, sin alterar los scrapers existentes. |
+| `supabase/migrations/20270101210000_application_events.sql` | Tabla SQL separada con clave única y RLS; revoca acceso de anon y authenticated, de modo que únicamente el backend autorizado puede acceder. **No ejecutada.** |
+| `web/src/api/applications.ts` | Funciones de cliente para leer y registrar procesos y cambiar una fase; todas con sesión autenticada. |
+| `web/src/components/ApplicationBoard.tsx` | Panel privado: por verificar, enviadas, respuesta/prueba, entrevistas, ofertas y cerradas. No depende del score ni del filtro del radar. |
+| `web/src/components/Header.tsx` | **Modificado:** añade el botón privado Mis candidaturas. |
+| `web/src/App.tsx` | **Modificado:** muestra el panel solo con sesión y oculta los filtros de ofertas al abrirlo. |
+| `docs/registro-candidaturas.md` | Esta explicación, límites y procedimiento de revisión. |
+
+## Explicación técnica de tres decisiones
+
+### 1. Identidad antes de puntuar
+Un enlace de Indeed identifica el anuncio con `jk` y LinkedIn con el número de la oferta. Los parámetros de rastreo no forman parte del ID. Se valida el dominio y se crea una URL limpia. Los enlaces no reconocidos no se siguen: si el acuse no contiene una referencia inequívoca queda visible para revisión; la aplicación puede existir aunque no haya una oferta en el radar.
+
+### 2. Idempotencia y estados
+Al repetir el mismo correo se obtiene el mismo hash de evento. La clave primaria de PostgreSQL evita insertar el evento otra vez. Para agrupar se usa el ID canónico y no coincidencias blandas de nombre. El tablero conserva una secuencia y la fase más avanzada conocida; un acuse tardío no cambia una entrevista a enviada. Los estados de procesos antiguos se leen aparte y se fusionan por identificador exacto. El propietario puede corregir manualmente la fase. No se inventa fecha de envío en entradas antiguas cuyo único dato es la fecha del último cambio.
+
+### 3. Privacidad y funcionamiento
+El GET exige sesión del propietario y evita caché. Los eventos no guardan cuerpo, cabeceras, direcciones personales, contraseñas ni tokens. La clave del lector se mantiene local, no en GitHub. La tabla no forma parte del endpoint público de ofertas. La prueba se puede ejecutar sin OpenClaw, Gemini, ni OpenRouter.
+
+## Cómo probarlo sin tocar producción
+
+1. Trabajar en una copia de revisión, no en el checkout que usa el radar de las 7:30.
+2. En la raíz de la copia: `python scraper/src/conciliar_candidaturas.py --fixture scraper/tests/fixtures/candidatura_demo.eml` (0 conexiones reales).
+3. `python -m unittest discover -s scraper/tests` (instalar solo dependencias del archivo requirements.txt en un entorno virtual).
+4. `cd api && npm ci && npm test && npx tsc --noEmit`.
+5. En `web`: `npm ci && npm run lint && npm run build`.
+6. Para una revisión real, primero levantar base de pruebas aislada, aplicar SQL ahí y conectar un backend de pruebas únicamente con credenciales de pruebas; verificar propietario/visitante, simultaneidad, recuperación y cambios de fase. No levantar la API original con entorno de producción por accidente: su entrada inicia cron existentes.
+
+**Pruebas de esta copia realizadas:** 203 pruebas de API (12 nuevas; incluye HTTP local con repositorio simulado), 12 pruebas de Python (8 nuevas), TypeScript del backend correcto, lint y build de React correctos. La integración con Postgres real, la ejecución visual completa autenticada y la lectura real de correo de candidaturas siguen pendientes. El build advierte del tamaño del bundle; la compilación terminó bien.
+
+## Próximo paso: revisión y activación controlada
+- Validar la rutina de correo de candidaturas en **solo lectura** usando la cuenta autorizada, revisar firmas y formatos reales y ampliar plantillas (InfoJobs/Tecnoempleo/correos directos deben verificarse antes de automatizarlos). El lector actual reconoce seis emisores/canales y unas pocas plantillas; no garantiza capturar todos los procesos sin acuse.
+- Las solicitudes hoy ausentes en JobScore se registrarán con evidencia ya confirmada, tras autorizar la primera importación real. No se deben fusionar procesos sin un identificador seguro; añadir un mecanismo de vinculación explícita para resolver acuses ambiguos antes de hacer una conciliación histórica masiva.
+- Revisar la migración y el endpoint en una base no productiva; solo después aprobar la publicación. No existe aún ninguna tarea activa para este lector.
+- Para ejecución automática futura, una tarea independiente del radar en Windows (programador de tareas, no OpenClaw) con modo de simulación al principio, dos cuentas solo si ambas están autorizadas y credenciales locales. Si falla la torre, el resumen de Dot seguirá conciliando en lectura. Tras primer lote controlado y revisión, habilitar carga y métricas de capturadas/enviadas/duplicadas/pendientes. No se deben copiar secretos a GitHub.
+- El conector de Claude de ofertas nuevas permanece aparte: `alertas_correo.py`, `alertas_ofertas.py`, `ingesta_alertas.py` en su copia local. No lo reescribimos ni rompemos lo que ya funciona.

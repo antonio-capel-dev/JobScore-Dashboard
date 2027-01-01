@@ -1,6 +1,7 @@
 import cors from 'cors';
 import express from 'express';
 import offerRoutes from './routes/offers.routes';
+import applicationRoutes from './routes/applications.routes';
 import { iniciarCronJobs } from './services/cron.service';
 
 const app = express();
@@ -26,6 +27,7 @@ app.get('/health', (req, res) => {
 });
 
 app.use(offerRoutes);
+app.use(applicationRoutes);
 
 app.listen(PORT, () => {
     console.log(`API escuchando en http://localhost:${PORT}`);
