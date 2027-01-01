@@ -9,7 +9,7 @@ Despliegue en producción: [https://job-score-dashboard-5wux.vercel.app](https:/
 ## Arquitectura del Sistema
 
 ```text
- [Scraper Python] ➔ [API Node/Express] ➔ [OpenRouter IA (MiniMax M2.7)]
+ [Scraper Python] ➔ [API Node/Express] ➔ [OpenRouter IA (modelos gratuitos)]
                          │
                          ├─➔ [Supabase PostgreSQL + Auth]
                          ├─➔ [Telegram Bot API (Alertas)]
@@ -20,7 +20,7 @@ Despliegue en producción: [https://job-score-dashboard-5wux.vercel.app](https:/
 1. **Scraper (`/scraper`)**: Script Python (API Adzuna + Integración OpenClaw/Tecnoempleo) que extrae ofertas tech en tiempo real, normalizando fechas, modalidad, stack y nivel de inglés a CSV.
 2. **API Backend (`/api`)**: Servidor Express con TypeScript:
    - **Ingesta e Idempotencia:** Parseo de CSV con validación por `url_oferta` única en Supabase para evitar duplicados y ahorrar llamadas a la IA.
-   - **Scoring IA:** Evaluación técnica del candidato (Score 0-100, tecnologías coincidentes, brecha principal y recomendación) usando OpenRouter (`minimax/minimax-m2.7:free` a 0€).
+   - **Scoring IA:** Evaluación técnica del candidato (Score 0-100, tecnologías coincidentes, brecha principal y recomendación) usando OpenRouter (`openrouter/free` por defecto, configurable con `OPENROUTER_MODEL`).
    - **Telegram Notifier:** Alertas con formato HTML a Telegram para ofertas que superan el corte de afinidad ($\ge 45$ pts).
    - **Automatización (Cron):** Tarea programada con `node-cron` que se ejecuta diariamente a las 08:00 AM y endpoint manual `POST /pipeline/run`.
 3. **Web Frontend (`/web`)**: Dashboard interactivo en React 19 + TypeScript + Vite + Tailwind CSS:
@@ -73,9 +73,20 @@ En la vista privada (**Tu seguimiento**, servida por `GET /offers/decision-inbox
 | **Backend** | Node.js, Express, TypeScript, `node-cron`, `csv-parse`, `dotenv`, `cors` |
 | **Testing** | Vitest (tests unitarios de servicios y del control de acceso del backend) |
 | **Base de Datos & Auth** | Supabase (PostgreSQL) + Supabase Auth |
-| **IA / LLM** | OpenRouter (`minimax/minimax-m2.7:free` — 0€ coste) |
+| **IA / LLM** | OpenRouter (`openrouter/free`, selector de modelos gratuitos) |
 | **Alertas** | Telegram Bot API (Node.js `fetch` nativo) |
 | **Despliegue** | **Vercel** (Frontend) + **Render** (API Backend) |
+
+---
+
+## Cómo uso la IA en este proyecto
+
+La IA aparece en dos sitios distintos:
+
+- **En el producto:** un LLM puntúa cada oferta. Las reglas que no deben depender del modelo, como los topes por años de experiencia, están en código (`aplicarReglasDuras`).
+- **En el desarrollo:** buena parte del código se ha escrito con asistentes de IA, entre ellos Claude Code. Muchos de esos commits llevan su firma.
+
+El objetivo, el perfil de búsqueda y las prioridades del producto los marco yo. Las decisiones técnicas, con su motivo y la alternativa descartada, están en [`docs/DECISIONES.md`](docs/DECISIONES.md). Las reglas de scoring, la limpieza de datos y el control de acceso tienen tests en Vitest.
 
 ---
 
@@ -153,7 +164,7 @@ curl.exe -X POST "http://localhost:3000/offers/import/tecnoempleo" -H "x-api-key
 ## Estado de la Hoja de Ruta
 
 - [x] **Semana 1:** Tabla `offers` en Supabase, esqueleto API (`/health`), scaffold web con Tailwind CSS.
-- [x] **Semana 2:** Ingesta CSV (Adzuna + Tecnoempleo), idempotencia por URL, scoring con IA (`minimax/minimax-m2.7:free`).
+- [x] **Semana 2:** Ingesta CSV (Adzuna + Tecnoempleo), idempotencia por URL, scoring con IA a través de OpenRouter.
 - [x] **Semana 3:** Dashboard con filtros (score, ubicación, modalidad), gráficas Recharts y tarjetas interactivas.
 - [x] **Semana 4:** Embudo de candidaturas, Autenticación con Supabase Auth y Deploy continuo en Vercel y Render.
 - [x] **Semana 5:** Notificaciones de Telegram y absorción de OpenClaw.
