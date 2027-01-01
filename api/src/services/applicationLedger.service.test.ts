@@ -80,7 +80,7 @@ describe('registro privado de candidatura',()=>{
   expect(c).toHaveLength(1);expect(c[0].stage).toBe('interview');expect(c[0].legacy_id).toBe(1);
  });
  it('un descarte anterior no acredita un rechazo de empresa',()=>{
-  const legacy={id:1,empresa:'Empresa ficticia',titulo_puesto:'Python developer',url_oferta:null,estado_candidatura:'descartada',estado_actualizado_en:null};
-  expect(foldApplications([],[legacy])[0]).toMatchObject({stage:'closed_unknown',sent_at:null,rejection_reason:null});
+  const legacy={id:1,empresa:'Empresa ficticia',titulo_puesto:'Python developer',url_oferta:null,estado_candidatura:'descartada',estado_actualizado_en:null,fuente:'InfoJobs',notas:'Nota antigua ficticia'};
+  expect(foldApplications([],[legacy])[0]).toMatchObject({stage:'closed_unknown',sent_at:null,rejection_reason:null,portals:['infojobs'],legacy_note:'Nota antigua ficticia'});
  });
 });

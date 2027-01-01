@@ -28,6 +28,8 @@ export interface LegacyApplication {
     url_oferta: string | null;
     estado_candidatura: string;
     estado_actualizado_en: string | null;
+    fuente?:string|null;
+    notas?:string|null;
 }
 export interface ApplicationCard {
     key: string;
@@ -43,6 +45,7 @@ export interface ApplicationCard {
     event_count: number;
     legacy_id: number | null;
     rejection_reason:string|null;
+    legacy_note:string|null;
 }
 const sha = (s: string) => createHash('sha256').update(s).digest('hex');
 
@@ -132,6 +135,10 @@ const LEGACY_STATES: Record<string,EventType> = {
 function originPortal(key:string):Portal|null {
     const portal=key.split(':')[0] as Portal;return PORTALS.includes(portal)?portal:null;
 }
+function legacyPortal(source:string|null|undefined):Portal|null {
+    const simple=(source??'').toLowerCase().trim().replace(/\s+/g,'');
+    return PORTALS.includes(simple as Portal)?simple as Portal:null;
+}
 
 /** No se fusiona nunca por empresa/título. Un acuse tardío no hace retroceder un proceso. */
 export function foldApplications(events: ApplicationEvent[], legacy: LegacyApplication[] = []): ApplicationCard[] {
@@ -157,12 +164,17 @@ export function foldApplications(events: ApplicationEvent[], legacy: LegacyAppli
         const link=links.get(originalKey)??verifiedTargets.get(originalKey);
         const key=link?.key??originalKey;
         const previous=cards.get(key);
+        const portals=[legacyPortal(row.fuente),originPortal(key)].filter((value):value is Portal=>value!==null);
         if(previous&&(STAGE_PRIORITY[previous.stage]>STAGE_PRIORITY[stage]||
-            (STAGE_PRIORITY[previous.stage]===STAGE_PRIORITY[stage]&&(previous.updated_at??'')>=(row.estado_actualizado_en??''))))continue;
+            (STAGE_PRIORITY[previous.stage]===STAGE_PRIORITY[stage]&&(previous.updated_at??'')>=(row.estado_actualizado_en??'')))){
+            previous.portals=[...new Set([...previous.portals,...portals])];
+            if(!previous.legacy_note&&row.notas)previous.legacy_note=row.notas;
+            continue;
+        }
         // La fecha antigua indica último cambio, no necesariamente cuándo se postuló.
         cards.set(key,{ key, employer:link?.employer??row.empresa,title:row.titulo_puesto,url:link?.url??canonical?.url??null,
-            sources:['manual'],portals:[originPortal(key)??'manual'],stage,sent_at:null,
-            updated_at:row.estado_actualizado_en,review_required:!link&&!canonical,event_count:0,legacy_id:row.id,rejection_reason:null });
+            sources:['manual'],portals:[...new Set([...(previous?.portals??[]),...(portals.length?portals:['manual' as Portal])])],stage,sent_at:null,
+            updated_at:row.estado_actualizado_en,review_required:!link&&!canonical,event_count:0,legacy_id:row.id,rejection_reason:null,legacy_note:row.notas??previous?.legacy_note??null });
     }
     const seen = new Set<string>();
     for (const e of [...events].sort((a,b)=>a.occurred_at.localeCompare(b.occurred_at)||a.event_key.localeCompare(b.event_key))) {
@@ -173,7 +185,7 @@ export function foldApplications(events: ApplicationEvent[], legacy: LegacyAppli
         const key=link?.key??e.process_key;
         let c = cards.get(key);
         if (!c) {
-            c = {key,employer:link?.employer??e.employer,title:e.job_title,url:link?.url??e.job_url,sources:[],portals:[],stage:'pending',sent_at:null,updated_at:null,review_required:false,event_count:0,legacy_id:null,rejection_reason:null};
+            c = {key,employer:link?.employer??e.employer,title:e.job_title,url:link?.url??e.job_url,sources:[],portals:[],stage:'pending',sent_at:null,updated_at:null,review_required:false,event_count:0,legacy_id:null,rejection_reason:null,legacy_note:null};
             cards.set(key,c);
         }
         if(link){c.employer=link.employer;c.url=link.url;}

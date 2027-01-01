@@ -20,7 +20,7 @@ export async function readApplicationEvents(): Promise<ApplicationEvent[]> {
 export async function readLegacyApplications():Promise<LegacyApplication[]> {
     const all:LegacyApplication[]=[];
     for(let offset=0;;offset+=500){
-        const {data,error}=await supabase.from('offers').select('id,empresa,titulo_puesto,url_oferta,estado_candidatura,estado_actualizado_en')
+        const {data,error}=await supabase.from('offers').select('id,empresa,titulo_puesto,url_oferta,estado_candidatura,estado_actualizado_en,fuente,notas')
             .not('estado_candidatura','is',null).order('id').range(offset,offset+499);
         if(error) throw new Error('No se pudieron leer candidaturas existentes');
         all.push(...((data??[]) as LegacyApplication[]));

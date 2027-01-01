@@ -64,9 +64,9 @@ export function ApplicationBoard({token}:{token:string}){
     const portalNames=(c:ApplicationCard)=>c.portals??c.sources.filter(s=>s in PORTAL_LABELS) as ApplicationPortal[];
     const filters=Object.keys(PORTAL_LABELS) as ApplicationPortal[];
     const visible=cards.filter(c=>(scope==='todas'||(scope==='activas'&&isActive(c.stage))||(scope==='cerradas'&&isClosed(c.stage))||(scope==='pendientes'&&(c.review_required||c.stage==='pending')))&&(portalFilter==='todos'||portalNames(c).includes(portalFilter)));
-    const rejected=visible.filter(c=>c.stage==='rejected');
+    const closedCards=visible.filter(c=>isClosed(c.stage));
     const reasons=new Map<string,number>();
-    for(const c of rejected){const label=c.rejection_reason||'Motivo no comunicado';reasons.set(label,(reasons.get(label)??0)+1);}
+    for(const c of closedCards){const label=c.rejection_reason||'Motivo no acreditado';reasons.set(label,(reasons.get(label)??0)+1);}
     const displayGroups=layout==='lista'?[{name:SCOPES[scope],stages:Object.keys(LABELS) as ApplicationStage[],color:'bg-accent'}]:GROUPS;
     return <section aria-label="Mis candidaturas privadas" className="space-y-4">
         <header className="rounded-lg border border-border bg-surface p-4 flex flex-wrap items-center justify-between gap-3">
@@ -101,7 +101,7 @@ export function ApplicationBoard({token}:{token:string}){
             <label className="text-xs text-ink-secondary">Origen <select value={portalFilter} onChange={e=>setPortalFilter(e.target.value as ApplicationPortal|'todos')} className="rounded border border-border bg-surface text-ink p-2"><option value="todos">Todos</option>{filters.map(p=><option key={p} value={p}>{PORTAL_LABELS[p]}</option>)}</select></label>
             <button type="button" onClick={()=>setLayout(l=>l==='lista'?'kanban':'lista')} className="border border-border rounded-md px-3 py-2 text-xs text-ink">Vista {layout==='lista'?'Kanban':'lista'}</button>
         </div>
-        {scope==='cerradas'&&<section aria-label="Análisis de descartes" className="rounded-lg border border-border bg-surface p-3"><h3 className="font-semibold text-sm text-ink">Motivos de descarte comunicados</h3><p className="text-xs text-ink-muted">Solo motivos acreditados o anotados por ti; no se atribuyen causas sin evidencia.</p>{reasons.size===0?<p className="text-xs text-ink-muted mt-2">Sin descartes registrados</p>:<ul className="mt-2 text-sm text-ink-secondary">{[...reasons].sort((a,b)=>b[1]-a[1]).map(([label,count])=><li key={label}>{label} ({count})</li>)}</ul>}</section>}
+        {scope==='cerradas'&&<section aria-label="Análisis de descartes" className="rounded-lg border border-border bg-surface p-3"><h3 className="font-semibold text-sm text-ink">Motivos de cierre anotados</h3><p className="text-xs text-ink-muted">Rechazos de empresa: {closedCards.filter(c=>c.stage==='rejected').length} · Retiradas propias: {closedCards.filter(c=>c.stage==='withdrawn').length} · Sin clasificar: {closedCards.filter(c=>c.stage==='closed_unknown').length}. No se atribuyen causas sin evidencia.</p>{reasons.size===0?<p className="text-xs text-ink-muted mt-2">Sin cierres registrados</p>:<ul className="mt-2 text-sm text-ink-secondary">{[...reasons].sort((a,b)=>b[1]-a[1]).map(([label,count])=><li key={label}>{label} ({count})</li>)}</ul>}</section>}
         {error&&<p role="alert" className="rounded-md border border-warn-border bg-warn-bg p-3 text-warn-ink">{error}</p>}
         {loading?<p role="status" className="text-ink-muted">Cargando registro privado…</p>:
             <div className={'grid grid-cols-1 gap-3 '+(layout==='kanban'?'md:grid-cols-2 2xl:grid-cols-3':'')}>
@@ -121,6 +121,7 @@ export function ApplicationBoard({token}:{token:string}){
                                 <p className="text-xs text-ink-secondary">{LABELS[c.stage]}{c.review_required?' · Vinculación por revisar':''}</p>
                                 {c.review_required&&<p className="text-xs text-feedback-ink">Falta verificar empresa, evidencia o enlace. No se fusiona por intuición.</p>}
                                 {isClosed(c.stage)&&<p className="text-xs text-ink-secondary">Motivo: {c.rejection_reason||'No comunicado'}</p>}
+                                {c.legacy_note&&<details className="text-xs text-ink-secondary"><summary className="cursor-pointer">Notas anteriores (privadas, no clasificadas)</summary><p className="mt-1 whitespace-pre-wrap break-words">{c.legacy_note}</p></details>}
                                 <div className="flex items-center justify-between gap-2">
                                     <select aria-label={'Cambiar fase de '+c.title} disabled={saving} value={c.stage==='ack'?'sent':c.stage} onChange={e=>{const stage=e.target.value as ApplicationStage;if(isClosed(stage)){setClosing({key:c.key,stage});setReason(c.rejection_reason??'');}else void changeStage(c.key,stage);}} className="text-xs border border-border rounded-md p-1.5 bg-surface text-ink">
                                         {Object.entries(LABELS).filter(([k])=>k!=='ack').map(([key,label])=><option key={key} value={key}>{label}</option>)}

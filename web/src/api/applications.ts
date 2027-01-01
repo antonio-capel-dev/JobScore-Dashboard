@@ -16,6 +16,7 @@ export interface ApplicationCard {
     event_count:number;
     legacy_id:number|null;
     rejection_reason:string|null;
+    legacy_note?:string|null;
 }
 const BASE=import.meta.env.VITE_API_URL || 'http://localhost:3000';
 export async function fetchApplications(token:string,signal?:AbortSignal):Promise<ApplicationCard[]>{
