@@ -20,6 +20,7 @@ import {
 } from 'lucide-react';
 import { DIAS_VENTANA_PUBLICA } from '../utils/vistaPublica';
 import type { ResumenCabecera } from '../utils/ofertasMetricas';
+import type { TarjetaEncaje } from '../utils/encajeTarjeta';
 import type { Tema } from '../hooks/useTheme';
 
 const REPO_URL = 'https://github.com/antonio-capel-dev/JobScore-Dashboard';
@@ -35,6 +36,7 @@ interface HeaderProps {
     verHistorico: boolean;
     ofertasHistoricas: number;
     onToggleHistorico: () => void;
+    tarjetaEncaje: TarjetaEncaje;
     filtroTopActivo: boolean;
     onToggleFiltroTop: () => void;
     filtroRemotoActivo: boolean;
@@ -63,6 +65,7 @@ export function Header({
     verHistorico,
     ofertasHistoricas,
     onToggleHistorico,
+    tarjetaEncaje,
     filtroTopActivo,
     onToggleFiltroTop,
     filtroRemotoActivo,
@@ -331,7 +334,7 @@ export function Header({
                         )}
                     </div>
 
-                    {/* 2. Top Match 75+ (esmeralda · clicable) */}
+                    {/* 2. Encaje (75+ si existe; 60+ como alternativa) · clicable */}
                     <button
                         type="button"
                         onClick={onToggleFiltroTop}
@@ -343,10 +346,10 @@ export function Header({
                         }`}
                     >
                         <div className="min-w-0">
-                            <span className="text-xs text-match-ink block">Encaje alto (75+)</span>
+                            <span className="text-xs text-match-ink block">{tarjetaEncaje.etiqueta}</span>
                             <div className="flex items-baseline gap-2">
                                 <span className="font-mono text-base font-semibold text-match-ink">
-                                    {arrancandoServidor ? '—' : resumen.encajeAlto}
+                                    {arrancandoServidor ? '—' : tarjetaEncaje.cantidad}
                                 </span>
                                 <span className="text-xs text-ink-secondary truncate">
                                     {filtroTopActivo ? 'Filtro activo' : 'Clic para filtrar'}

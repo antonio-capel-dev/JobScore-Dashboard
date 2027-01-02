@@ -7,6 +7,7 @@ import { useOffers } from './hooks/useOffers';
 import { useFiltrosOfertas } from './hooks/useFiltrosOfertas';
 import { useTheme } from './hooks/useTheme';
 import { calcularResumenCabecera, exportarOfertasACsv } from './utils/ofertasMetricas';
+import { alternarFiltroEncaje, seleccionarTarjetaEncaje } from './utils/encajeTarjeta';
 import { Header } from './components/Header';
 import { FilterBar } from './components/FilterBar';
 import { OffersTable } from './components/OffersTable';
@@ -48,6 +49,7 @@ function App() {
         () => calcularResumenCabecera(filtros.ofertasBase, todasLasOfertas),
         [filtros.ofertasBase, todasLasOfertas],
     );
+    const tarjetaEncaje = seleccionarTarjetaEncaje(resumenCabecera, arrancandoServidor);
 
     useEffect(() => {
         supabase.auth.getSession().then(({ data: { session: actual } }) => setSession(actual));
@@ -112,8 +114,9 @@ function App() {
                 verHistorico={filtros.verHistorico}
                 ofertasHistoricas={filtros.ofertasHistoricas}
                 onToggleHistorico={() => filtros.setVerHistorico((v) => !v)}
-                filtroTopActivo={filtros.scoreMinimo === 75}
-                onToggleFiltroTop={() => filtros.setScoreMinimo((s) => (s === 75 ? 0 : 75))}
+                tarjetaEncaje={tarjetaEncaje}
+                filtroTopActivo={filtros.scoreMinimo === tarjetaEncaje.umbral}
+                onToggleFiltroTop={() => filtros.setScoreMinimo((s) => alternarFiltroEncaje(s, tarjetaEncaje.umbral))}
                 filtroRemotoActivo={filtros.modalidadSeleccionada === 'remoto'}
                 onToggleFiltroRemoto={() => filtros.setModalidadSeleccionada((m) => (m === 'remoto' ? 'todas' : 'remoto'))}
                 vistaActual={vista}
