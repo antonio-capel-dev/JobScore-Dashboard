@@ -49,14 +49,14 @@ python src/pipeline.py
 
 Desde `scraper/`, ejecuta `python -m unittest discover -s tests`. Las pruebas no llaman a Adzuna.
 
-## Ejecución diaria en GitHub Actions
+## Ejecución manual en GitHub Actions
 
-El workflow `Adzuna junior` está previsto para las **07:43 (Europe/Madrid)**. Configura
+El workflow `Adzuna junior` solo se ejecuta mediante **Run workflow**. Configura
 `ADZUNA_APP_ID`, `ADZUNA_APP_KEY` y `JOBSCORE_API_KEY` como secretos del repositorio;
-no los guardes en el código, el historial ni los logs. Prueba primero con **Run workflow**
-y **solo_captura** activado. Tras confirmar esa ejecución, usa **solo_captura** desactivado
-para la primera importación real y comprueba su resumen antes de fijar la variable
-`ADZUNA_INGEST_ENABLED=true`. No lo actives en paralelo con otro envío automático de Adzuna.
+no los guardes en el código, el historial ni los logs. Prueba primero con
+**solo_captura** activado (opción predeterminada). Desactívalo únicamente cuando
+quieras importar conscientemente y comprueba el resumen. No se programa una
+segunda ingesta automática mientras ya exista otro proceso de Adzuna.
 
 Se consultan cinco combinaciones específicas de Málaga y búsquedas nacionales, con un
 máximo de 40 peticiones en total. Con un error de autenticación o de cuota se interrumpe

@@ -115,7 +115,7 @@ export function Header({
                                           : 'Pipeline en vivo'}
                                 </span>
                                 <span className="text-border-strong" aria-hidden="true">·</span>
-                                <span className="text-ink-muted">AI &amp; Data Engineer</span>
+                                <span className="text-ink-muted">Desarrollador Python junior</span>
                             </div>
 
                             <div className="flex items-baseline gap-2.5 flex-wrap">
