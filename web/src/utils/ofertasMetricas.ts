@@ -1,4 +1,5 @@
 import type { Offer } from '../types/offer';
+import { contarFuentesPortales } from './fuentesOfertas';
 
 const MESES_CORTOS = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic'];
 
@@ -85,15 +86,11 @@ export function calcularResumenCabecera(ofertasActivas: Offer[], todasLasOfertas
         }
     }
 
-    const fuentes = new Set<string>();
     let encajeAlto = 0;
     let remotas = 0;
     let postuladas = 0;
     let conFeedback = 0;
     for (const o of ofertasActivas) {
-        if (o.fuente && o.fuente.trim()) {
-            fuentes.add(o.fuente.trim().toLowerCase());
-        }
         if ((o.score ?? -1) >= 75) encajeAlto += 1;
         if ((o.modalidad || '').toLowerCase() === 'remoto') remotas += 1;
         if (o.estado_candidatura && o.estado_candidatura !== 'descartada') postuladas += 1;
@@ -105,7 +102,7 @@ export function calcularResumenCabecera(ofertasActivas: Offer[], todasLasOfertas
     return {
         ultimaActualizacion: maxTime > 0 ? formatearFechaCorta(new Date(maxTime).toISOString()) : null,
         totalActivas: ofertasActivas.length,
-        totalFuentes: fuentes.size,
+        totalFuentes: contarFuentesPortales(ofertasActivas),
         encajeAlto,
         remotas,
         postuladas,
