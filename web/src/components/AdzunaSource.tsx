@@ -1,16 +1,9 @@
 import type { Offer } from '../types/offer';
 
-function vieneDeAdzuna(oferta: Pick<Offer, 'fuente' | 'url_oferta'>): boolean {
-    if (oferta.fuente?.trim().toLowerCase() === 'adzuna') return true;
-    try {
-        return /(^|\.)adzuna\.(?:es|com|co\.uk)$/i.test(new URL(oferta.url_oferta).hostname);
-    } catch {
-        return false;
-    }
-}
+import { esFuenteAdzuna } from '../utils/fuentesOfertas';
 
 export function AdzunaSource({ oferta }: { oferta: Pick<Offer, 'fuente' | 'url_oferta'> }) {
-    if (!vieneDeAdzuna(oferta)) return null;
+    if (!esFuenteAdzuna(oferta)) return null;
     return (
         <a
             href="https://www.adzuna.es/"
