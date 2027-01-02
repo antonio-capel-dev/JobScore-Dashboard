@@ -1,9 +1,11 @@
 name: CI
 
-# Mientras GitHub mantenga bloqueada la cuenta por un problema de facturación
-# (ticket abierto el 26-nov-2026), el CI solo se lanza a mano desde la pestaña Actions.
-# Cuando se resuelva, volver a activar push a main y pull_request.
+# CI de código: no ejecuta las ingestas del radar ni las tareas programadas.
 on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
   workflow_dispatch:
 
 permissions:
