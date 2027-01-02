@@ -1,5 +1,6 @@
 import type { Offer } from '../types/offer';
 import { contarFuentesPortales } from './fuentesOfertas';
+import { contarEncajes } from './encajeTarjeta';
 
 const MESES_CORTOS = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic'];
 
@@ -69,6 +70,7 @@ export interface ResumenCabecera {
     totalActivas: number;
     totalFuentes: number;
     encajeAlto: number;
+    encaje60: number;
     remotas: number;
     postuladas: number;
     conFeedback: number;
@@ -86,12 +88,11 @@ export function calcularResumenCabecera(ofertasActivas: Offer[], todasLasOfertas
         }
     }
 
-    let encajeAlto = 0;
+    const { encajeAlto, encaje60 } = contarEncajes(ofertasActivas);
     let remotas = 0;
     let postuladas = 0;
     let conFeedback = 0;
     for (const o of ofertasActivas) {
-        if ((o.score ?? -1) >= 75) encajeAlto += 1;
         if ((o.modalidad || '').toLowerCase() === 'remoto') remotas += 1;
         if (o.estado_candidatura && o.estado_candidatura !== 'descartada') postuladas += 1;
         if (o.notas && o.notas.trim().length > 0) conFeedback += 1;
@@ -104,6 +105,7 @@ export function calcularResumenCabecera(ofertasActivas: Offer[], todasLasOfertas
         totalActivas: ofertasActivas.length,
         totalFuentes: contarFuentesPortales(ofertasActivas),
         encajeAlto,
+        encaje60,
         remotas,
         postuladas,
         conFeedback,

@@ -8,6 +8,7 @@
     "build": "tsc -b && vite build",
     "lint": "eslint .",
     "test:fuentes": "node --test tests/fuentesOfertas.test.mjs",
+    "test:encaje": "node --test tests/encajeTarjeta.test.mjs",
     "preview": "vite preview"
   },
   "dependencies": {
