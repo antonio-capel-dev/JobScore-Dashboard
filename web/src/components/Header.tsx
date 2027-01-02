@@ -307,7 +307,7 @@ export function Header({
                     <div className="rounded-md border border-border bg-surface-subtle/90 px-3 py-2 flex items-center justify-between gap-2">
                         <div className="min-w-0">
                             <span className="text-xs text-ink-muted block truncate">
-                                {verHistorico ? 'Catálogo total' : `Últimos ${DIAS_VENTANA_PUBLICA} d`}
+                                {puedeEditar || verHistorico ? 'Catálogo total' : `Últimos ${DIAS_VENTANA_PUBLICA} d`}
                             </span>
                             <div className="flex items-baseline gap-1.5">
                                 <span className="font-mono text-base font-semibold text-ink">

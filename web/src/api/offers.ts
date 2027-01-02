@@ -1,4 +1,5 @@
 import type { EstadoCandidatura, Offer } from "../types/offer";
+import { normalizarFuenteOferta } from "../utils/fuentesOfertas";
 
 const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:3000';
 
@@ -16,7 +17,8 @@ async function lanzarSiFalla(respuesta: Response, contexto: string) {
 export async function fetchOffers(token?: string | null): Promise<Offer[]> {
     const respuesta = await fetch(`${API_URL}/offers`, { headers: cabeceras(token) });
     await lanzarSiFalla(respuesta, 'No se pudieron cargar las ofertas');
-    return respuesta.json();
+    const ofertas: Offer[] = await respuesta.json();
+    return ofertas.map(normalizarFuenteOferta);
 }
 
 export interface UpdateStatusResult {
