@@ -1,9 +1,11 @@
 name: CI
 
-# Mientras GitHub mantenga bloqueada la cuenta por un problema de facturación
-# (ticket abierto el 26-nov-2026), el CI solo se lanza a mano desde la pestaña Actions.
-# Cuando se resuelva, volver a activar push a main y pull_request.
+# CI de código: no ejecuta las ingestas del radar ni las tareas programadas.
 on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
   workflow_dispatch:
 
 permissions:
@@ -62,8 +64,32 @@ jobs:
       - name: Install dependencies
         run: npm ci
 
+      - name: Run source tests
+        run: npm run test:fuentes
+
       - name: Run linter
         run: npm run lint
 
       - name: Build application
         run: npm run build
+
+  scraper:
+    name: Python (Scraper tests)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+          cache: pip
+          cache-dependency-path: scraper/requirements.txt
+
+      - name: Install scraper dependencies
+        run: python -m pip install -r scraper/requirements.txt
+
+      - name: Run scraper tests
+        run: python -m unittest discover -s scraper/tests

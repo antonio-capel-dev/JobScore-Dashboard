@@ -1,5 +1,7 @@
 # JobScore Dashboard
 
+[![CI](https://github.com/antonio-capel-dev/JobScore-Dashboard/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/antonio-capel-dev/JobScore-Dashboard/actions/workflows/ci.yml)
+
 JobScore es un proyecto personal para centralizar ofertas de empleo tecnológico, evaluar su encaje mediante un modelo de lenguaje y seguir candidaturas. Automatiza tareas de búsqueda repetitivas sin decidir ni enviar candidaturas por el usuario.
 
 **[Abrir demo en producción](https://job-score-dashboard-5wux.vercel.app)** · [Decisiones técnicas](docs/DECISIONES.md) · [Guía de desarrollo local](docs/EJECUCION_LOCAL.md)
