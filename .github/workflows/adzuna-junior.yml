@@ -1,8 +1,5 @@
 name: Adzuna junior
 on:
-  schedule:
-    - cron: '43 7 * * *'
-      timezone: Europe/Madrid
   workflow_dispatch:
     inputs:
       solo_captura:
@@ -19,8 +16,6 @@ concurrency:
 
 jobs:
   ingesta:
-    # Activación explícita: evita fallos diarios si aún no existen los secretos.
-    if: github.event_name == 'workflow_dispatch' || vars.ADZUNA_INGEST_ENABLED == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 18
     steps:
@@ -37,7 +32,7 @@ jobs:
           ADZUNA_APP_ID: ${{ secrets.ADZUNA_APP_ID }}
           ADZUNA_APP_KEY: ${{ secrets.ADZUNA_APP_KEY }}
           JOBSCORE_API_KEY: ${{ secrets.JOBSCORE_API_KEY }}
-          SOLO_CAPTURA: ${{ github.event_name == 'workflow_dispatch' && inputs.solo_captura }}
+          SOLO_CAPTURA: ${{ inputs.solo_captura }}
         run: |
           if [ "$SOLO_CAPTURA" = true ]; then
             python scraper/src/ingesta_adzuna.py --solo-captura
