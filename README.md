@@ -8,7 +8,7 @@ JobScore es un proyecto personal para centralizar ofertas de empleo tecnológico
 
 ![Captura real de la demo pública de JobScore: métricas y filtros](docs/dashboard-publico.jpg)
 
-*Captura real de la demo pública, recortada a cabecera, métricas agregadas y filtros; no contiene ofertas individuales ni datos personales.*
+*Captura real de la demo pública, recortada a cabecera, métricas agregadas y filtros; no contiene ofertas individuales ni datos personales. La tarjeta muestra el umbral real disponible en esa ventana.*
 
 ## Problema
 
