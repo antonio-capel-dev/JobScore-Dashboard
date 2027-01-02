@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react';
 import type { Offer } from '../types/offer';
 import { estaEnVentanaPublica, puntuadaConPerfilAnterior } from '../utils/vistaPublica';
 import { RANGO_ZONA, zonaDeOferta } from '../utils/zona';
-import { coincideFuente, listarFuentesDisponibles } from '../utils/fuentesOfertas';
+import { coincideFuente, listarFuentesDisponibles, resolverFuenteFiltro } from '../utils/fuentesOfertas';
 
 export type ModalidadFiltro = 'todas' | 'remoto' | 'hibrido' | 'presencial';
 export type ScoreFiltro = 0 | 60 | 75;
@@ -31,6 +31,7 @@ export function useFiltrosOfertas(todasLasOfertas: Offer[], puedeEditar: boolean
 
     const fuentesDisponibles = useMemo(() => listarFuentesDisponibles(ofertasBase), [ofertasBase]);
 
+    const fuenteEfectiva = resolverFuenteFiltro(fuenteSeleccionada, fuentesDisponibles);
     const estadoEfectivo: EstadoFiltro = puedeEditar ? estadoSeleccionado : 'todos';
     const ordenEfectivo: OrdenOfertas = ordenSeleccionado ?? 'malaga';
 
@@ -44,7 +45,7 @@ export function useFiltrosOfertas(todasLasOfertas: Offer[], puedeEditar: boolean
 
             const matchZona = zonaSeleccionada === 'todas' || zonaDeOferta(oferta) === zonaSeleccionada;
 
-            const matchFuente = coincideFuente(oferta, fuenteSeleccionada);
+            const matchFuente = coincideFuente(oferta, fuenteEfectiva);
 
             // Con mínimo 0 también se ven las ofertas manuales sin puntuar
             const matchScore = scoreMinimo === 0 ? true : (oferta.score ?? -1) >= scoreMinimo;
@@ -96,7 +97,7 @@ export function useFiltrosOfertas(todasLasOfertas: Offer[], puedeEditar: boolean
         busquedaTexto,
         modalidadSeleccionada,
         zonaSeleccionada,
-        fuenteSeleccionada,
+        fuenteEfectiva,
         estadoEfectivo,
         scoreMinimo,
         ordenEfectivo,
@@ -106,7 +107,7 @@ export function useFiltrosOfertas(todasLasOfertas: Offer[], puedeEditar: boolean
         (modalidadSeleccionada !== 'todas' ? 1 : 0) +
         (zonaSeleccionada !== 'todas' ? 1 : 0) +
         (scoreMinimo !== 0 ? 1 : 0) +
-        (fuenteSeleccionada !== 'todas' ? 1 : 0) +
+        (fuenteEfectiva !== 'todas' ? 1 : 0) +
         (estadoEfectivo !== 'todos' ? 1 : 0);
 
     const hayFiltrosActivos = conteoFiltrosActivos > 0 || busquedaTexto.trim().length > 0;
@@ -135,7 +136,7 @@ export function useFiltrosOfertas(todasLasOfertas: Offer[], puedeEditar: boolean
         setZonaSeleccionada,
         scoreMinimo,
         setScoreMinimo,
-        fuenteSeleccionada,
+        fuenteSeleccionada: fuenteEfectiva,
         setFuenteSeleccionada,
         fuentesDisponibles,
         estadoSeleccionado: estadoEfectivo,

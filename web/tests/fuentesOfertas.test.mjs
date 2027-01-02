@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
     esUrlAdzuna, fuenteMostrada, normalizarFuenteOferta, esFuenteAdzuna,
-    listarFuentesDisponibles, coincideFuente, contarFuentesPortales,
+    listarFuentesDisponibles, coincideFuente, contarFuentesPortales, resolverFuenteFiltro,
 } from '../src/utils/fuentesOfertas.ts';
 import { estaEnVentanaPublica } from '../src/utils/vistaPublica.ts';
 
@@ -61,6 +61,8 @@ test('desplegable histórico y filtro comparten etiqueta; KPI reciente no fuerza
     assert.deepEqual(todas.filter(o => coincideFuente(o, 'Adzuna')), antiguas);
     assert.equal(todas.filter(o => coincideFuente(o, 'Importación manual')).length, 1);
     assert.equal(todas.filter(o => coincideFuente(o, 'todas')).length, todas.length);
+    assert.equal(resolverFuenteFiltro('Adzuna', listarFuentesDisponibles(todas)), 'Adzuna');
+    assert.equal(resolverFuenteFiltro('Adzuna', listarFuentesDisponibles(recientes)), 'todas');
 });
 
 test('un portal Adzuna recentísimo sí aumenta la métrica; no se cuenta un manual como portal', () => {

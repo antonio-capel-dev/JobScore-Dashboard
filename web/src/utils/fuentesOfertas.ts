@@ -41,6 +41,12 @@ export function listarFuentesDisponibles(ofertas: readonly DatosFuente[]): strin
     return [...fuentes.values()].sort((a, b) => a.localeCompare(b, 'es'));
 }
 
+/** Si se oculta el histórico, un filtro que ya no existe no debe dejar la lista vacía. */
+export function resolverFuenteFiltro(seleccion: string, disponibles: readonly string[]): string {
+    if (seleccion === 'todas') return seleccion;
+    return disponibles.find(fuente => fuente.toLowerCase() === seleccion.trim().toLowerCase()) ?? 'todas';
+}
+
 export function coincideFuente(oferta: DatosFuente, seleccion: string): boolean {
     return seleccion === 'todas' ||
         (fuenteMostrada(oferta) ?? '').trim().toLowerCase() === seleccion.trim().toLowerCase();
